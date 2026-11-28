@@ -204,7 +204,7 @@ static auto exfat_get_next_cluster(disk_t &disk_car,
                                             offset_s * disk_car.sector_size),
                          disk_car.sector_size))
   {
-    log_error("exfat_get_next_cluster read error\n");
+    log_error("exfat_get_next_cluster read error");
     return 0;
   }
   /* 0x00000000: free cluster
@@ -351,7 +351,7 @@ auto exfat_dir_struct::get_dir(disk_t &disk, const partition_t &partition,
             1u << cluster_shift
         ))
     {
-      log_error("exFAT: Can't read directory cluster.\n");
+      log_error("exFAT: Can't read directory cluster.");
       stop = 1;
     }
     if (stop == 0)
@@ -407,7 +407,7 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
   exfat_header = new struct exfat_super_block;
   if (disk.pread(disk, exfat_header, 0x200, partition.part_offset) != 0x200)
   {
-    log_error("Can't read exFAT boot sector.\n");
+    log_error("Can't read exFAT boot sector.");
     delete exfat_header;
     return std::unexpected(DIR_PART_EIO);
   }
@@ -415,18 +415,18 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
       memcmp(exfat_header->oem_id, "EXFAT   ", sizeof(exfat_header->oem_id)) !=
           0)
   {
-    log_error("Not an exFAT boot sector.\n");
+    log_error("Not an exFAT boot sector.");
     delete exfat_header;
     return std::unexpected(DIR_PART_EIO);
   }
 #ifdef DEBUG_EXFAT
-  log_info("start_sector={}\n",
+  log_info("start_sector={}",
            (long long unsigned)to_little_endian(exfat_header->start_sector));
-  log_info("nr_sectors  ={}\n",
+  log_info("nr_sectors  ={}",
            (long long unsigned)to_little_endian(exfat_header->nr_sectors));
-  log_info("fat_blocknr ={}\n", to_little_endian(exfat_header->fat_blocknr));
-  log_info("fat_block_counts={}\n", to_little_endian(exfat_header->fat_block_counts));
-  log_info("clus_blocknr={}\n", to_little_endian(exfat_header->clus_blocknr));
+  log_info("fat_blocknr ={}", to_little_endian(exfat_header->fat_blocknr));
+  log_info("fat_block_counts={}", to_little_endian(exfat_header->fat_block_counts));
+  log_info("clus_blocknr={}", to_little_endian(exfat_header->clus_blocknr));
   log_info("total_clusters={}", to_little_endian(exfat_header->total_clusters));
   log_info("rootdir_clusnr={}", to_little_endian(exfat_header->rootdir_clusnr));
   log_info("serial_number=0x{:08x}", to_little_endian(exfat_header->serial_number));
@@ -448,7 +448,7 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
 #ifdef HAVE_ICONV
   if (reinterpret_cast<intptr_t>(dir_data->cd = iconv_open("UTF-8", "UTF-16LE")) == -1)
   {
-    log_error("dir_partition_exfat_init: iconv_open failed\n");
+    log_error("dir_partition_exfat_init: iconv_open failed");
   }
 #endif
   return {dir_data};
@@ -505,7 +505,7 @@ auto exfat_dir_struct::copy_file(disk_t &disk, const partition_t &partition,
                                          buffer_file, cluster),
                       toread))
     {
-      log_error("exfat_copy: Can't read cluster {}.\n", cluster);
+      log_error("exfat_copy: Can't read cluster {}.", cluster);
     }
     try {
       f_out.write(buffer_file, toread);
