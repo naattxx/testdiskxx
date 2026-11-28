@@ -317,9 +317,9 @@ void partition_t::reset(const arch_fnct_t *arch) noexcept
     status = STATUS_DELETED;
     order = NO_ORDER;
     errcode = BAD_NOERR;
-    fsname[0] = '\0';
-    partname[0] = '\0';
-    info[0] = '\0';
+    fsname.clear();
+    partname.clear();
+    info.clear();
     this->arch = arch;
 }
 

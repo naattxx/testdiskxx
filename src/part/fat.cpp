@@ -80,7 +80,7 @@ static auto is_fat32(const partition_t &partition) -> bool;
 static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
                                 const struct fat_boot_sector *fat_header) -> int
 {
-  partition.fsname[0] = '\0';
+  partition.fsname.clear();
   if ((fat_header->sectors_per_cluster > 0) &&
       (fat_header->sectors_per_cluster <= 128))
   {
@@ -120,7 +120,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
               std::string_view(reinterpret_cast<const char *>(&buffer[i * 0x20]), 11)
           );
           if (check_VFAT_volume_name(partition.fsname, 11))
-            partition.fsname[0] = '\0';
+            partition.fsname.clear();
         }
         if (buffer[i * 0x20] == 0)
         {
@@ -129,7 +129,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
       }
     }
   }
-  if (partition.fsname[0] == '\0')
+  if (partition.fsname.empty())
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_info("set_FAT_info: name from BS used\n");
@@ -138,7 +138,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
         std::string_view(reinterpret_cast<const char *>(fat_header) + FAT32_PART_NAME, 11)
     );
     if (check_VFAT_volume_name(partition.fsname, 11))
-      partition.fsname[0] = '\0';
+      partition.fsname.clear();
   }
   return 0;
 }
@@ -159,7 +159,7 @@ static void set_FAT_info(disk_t &disk_car,
   unsigned long int no_of_cluster;
   unsigned long int fat_length;
   const char *buffer  = reinterpret_cast<const char *>(fat_header);
-  partition.fsname[0] = '\0';
+  partition.fsname.clear();
   partition.blocksize =
       fat_sector_size(fat_header) * fat_header->sectors_per_cluster;
   fat_length = to_little_endian(fat_header->fat_length) > 0
@@ -181,7 +181,7 @@ static void set_FAT_info(disk_t &disk_car,
     {
       partition.set_name_chomp(std::string_view(buffer + FAT1X_PART_NAME, 11));
       if (check_VFAT_volume_name(partition.fsname, 11))
-        partition.fsname[0] = '\0';
+        partition.fsname.clear();
     }
   }
   else if (no_of_cluster < 65525)
@@ -192,7 +192,7 @@ static void set_FAT_info(disk_t &disk_car,
     {
       partition.set_name_chomp(std::string_view(buffer + FAT1X_PART_NAME, 11));
       if (check_VFAT_volume_name(partition.fsname, 11))
-        partition.fsname[0] = '\0';
+        partition.fsname.clear();
     }
   }
   else
@@ -1323,8 +1323,8 @@ auto recover_OS2MB(const disk_t &disk, const struct fat_boot_sector *fat_header,
   partition.part_size  = static_cast<uint64_t>(disk.geom.heads_per_cylinder) *
                          disk.geom.sectors_per_head * disk.sector_size;
   partition.part_type_i386 = P_OS2MB;
-  partition.fsname[0]      = '\0';
-  partition.info[0]        = '\0';
+  partition.fsname.clear();
+  partition.info.clear();
   return 0;
 }
 

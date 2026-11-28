@@ -61,7 +61,7 @@ static void set_exFAT_info(partition_t &partition,
   partition.upart_type = UP_EXFAT;
   partition.blocksize =
       1u << static_cast<unsigned>(exfat_header->block_per_clus_bits + exfat_header->blocksize_bits);
-  partition.fsname[0] = '\0';
+  partition.fsname.clear();
   if (partition.sb_offset == 0)
     partition.info = std::format("exFAT, blocksize={}", partition.blocksize);
   else

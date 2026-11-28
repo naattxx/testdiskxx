@@ -132,6 +132,6 @@ auto recover_sun_i386(const disk_t &disk_car,
 static void set_sun_info_i386(partition_t &partition)
 {
   partition.upart_type = UP_SUN;
-  partition.info[0]    = '\0';
-  partition.fsname[0]  = '\0';
+  partition.info.clear();
+  partition.fsname.clear();
 }

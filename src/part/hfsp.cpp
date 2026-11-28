@@ -33,7 +33,7 @@
 static void set_HFSP_info(partition_t &partition, const struct hfsp_vh *vh)
 {
   partition.blocksize = to_big_endian(vh->blocksize);
-  partition.fsname[0] = '\0';
+  partition.fsname.clear();
   if (to_big_endian(vh->version) == 4)
   {
     partition.upart_type = UP_HFSP;

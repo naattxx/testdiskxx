@@ -13,7 +13,7 @@ void log_partition(const disk_t &disk, const partition_t &partition)
     const auto msg = aff_part_aux(AFF_PART::ORDER | AFF_PART::STATUS, disk, partition);
     log_info(std::format("{}", msg));
     const std::string part_size_str = size_to_unit(partition.part_size);
-    if (partition.info[0] != '\0')
+    if (!partition.info.empty())
         log_info("\n     {}, {}", partition.info, part_size_str);
 }
 

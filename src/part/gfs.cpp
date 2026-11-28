@@ -34,7 +34,7 @@
 static void set_gfs2_info(partition_t &partition)
 {
   partition.upart_type = UP_GFS2;
-  partition.info[0]    = '\0';
+  partition.info.clear();
 }
 
 static auto test_gfs2(const disk_t &disk, const struct gfs2_sb *sb,

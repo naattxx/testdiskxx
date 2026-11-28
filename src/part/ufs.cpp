@@ -201,8 +201,8 @@ auto recover_ufs(const disk_t &disk_car, const struct ufs_super_block *sb,
 static void set_ufs_info(const struct ufs_super_block *sb,
                          partition_t &partition)
 {
-  partition.fsname[0] = '\0';
-  partition.info[0]   = '\0';
+  partition.fsname.clear();
+  partition.info.clear();
   if (to_little_endian(sb->fs_magic) == UFS_MAGIC)
   {
     partition.upart_type = UP_UFS_LE;

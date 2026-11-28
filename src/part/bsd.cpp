@@ -164,7 +164,7 @@ auto recover_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
       partition.part_size = 0;
     partition.part_type_i386 = P_FREEBSD;
     partition.set_name(std::string_view(bsd_header->d_packname, 16));
-    partition.info[0] = '\0';
+    partition.info.clear();
     return 0;
   }
   if (test_BSD(disk_car, bsd_header, partition, verbose, dump_ind,
@@ -193,7 +193,7 @@ auto recover_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
       partition.part_size = 0;
     partition.part_type_i386 = P_OPENBSD;
     partition.set_name(std::string_view(bsd_header->d_packname, 16));
-    partition.info[0] = '\0';
+    partition.info.clear();
     return 0;
   }
   return 1;

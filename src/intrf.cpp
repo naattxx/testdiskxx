@@ -172,9 +172,9 @@ auto aff_part_aux(const AFF_PART newline, const disk_t &disk, const partition_t 
       ));
     }
     result.push_back(to_string(partition.part_size / disk.sector_size));
-    if (partition.partname[0] != '\0')
+    if (!partition.partname.empty())
         result.push_back("[" + partition.partname + "]");
-    if (partition.fsname[0] != '\0')
+    if (!partition.fsname.empty())
         result.push_back("[" + partition.fsname + "]");
 
     return result;

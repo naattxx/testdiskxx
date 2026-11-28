@@ -145,7 +145,7 @@ static void set_NTFS_info(disk_t &disk_car,
                           partition_t &partition)
 {
   partition.upart_type = UP_NTFS;
-  partition.fsname[0]  = '\0';
+  partition.fsname.clear();
   partition.blocksize =
       ntfs_header->sectors_per_cluster * ntfs_sector_size(ntfs_header);
   if (partition.sb_offset == 0)

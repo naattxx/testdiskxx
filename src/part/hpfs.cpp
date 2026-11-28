@@ -79,8 +79,8 @@ auto recover_HPFS(const disk_t &disk_car,
   set_HPFS_info(partition);
   partition.part_type_i386 = P_HPFS;
   partition.part_type_gpt  = GPT_ENT_TYPE_MAC_HFS;
-  partition.fsname[0]      = '\0';
-  partition.info[0]        = '\0';
+  partition.fsname.clear();
+  partition.info.clear();
   partition.part_size =
       static_cast<uint64_t>(fat_sectors(hpfs_header) > 0
                                 ? fat_sectors(hpfs_header)

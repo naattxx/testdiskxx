@@ -54,7 +54,7 @@ auto check_Linux_SWAP(disk_t &disk_car, partition_t &partition) -> int
 static void set_Linux_SWAP_info(const union swap_header *swap_header,
                                 partition_t &partition)
 {
-  partition.fsname[0] = '\0';
+  partition.fsname.clear();
   if (memcmp(swap_header->magic.magic, "SWAP-SPACE", 10) == 0)
   {
     partition.upart_type = UP_LINSWAP;

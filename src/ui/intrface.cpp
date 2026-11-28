@@ -65,7 +65,7 @@ void interface_list(disk_t &disk, const int verbose, const int saveheader, const
     for (const partition_t &partition : list_part)
     {
         data.push_back(aff_part_aux(AFF_PART::ORDER | AFF_PART::STATUS, disk, partition));
-        if (partition.info[0] != '\0')
+        if (!partition.info.empty())
             data.push_back({"", "", partition.info});
     }
     Table table(data);
