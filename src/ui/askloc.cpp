@@ -27,6 +27,7 @@
 #include "src/dir_common.hpp"
 #include "src/ui/intrfn.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cstddef>
 #include <format>
@@ -248,7 +249,7 @@ void ask_location(std::filesystem::path &dst_directory, std::string_view msg)
 static auto get_file_info(const std::filesystem::path &path) -> file_info_t
 {
   struct stat file_stat;
-  file_info_t file_info;
+  file_info_t file_info {};
 #ifdef HAVE_LSTAT
   if (lstat(path.c_str(), &file_stat) == 0)
 #else
@@ -281,6 +282,10 @@ static auto get_file_info(const std::filesystem::path &path) -> file_info_t
       file_info.st_gid   = 0;
     }
 #endif
+  }
+  else
+  {
+    log_error("cannot get status of '{}': {}", path, std::strerror(errno));
   }
   return file_info;
 }
