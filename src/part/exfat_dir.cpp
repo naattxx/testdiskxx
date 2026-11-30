@@ -21,37 +21,29 @@
  */
 
 #include "src/dir_common.hpp"
+#include "src/unicode.hpp"
 #include <algorithm>
-#include <cctype>
 #include <config.h>
 #include <cstdint>
-#include <cstdio>
 #include <expected>
 #include <fstream>
 #include <ios>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
+#include <tuple>
 #include <vector>
-#if __has_include(<iconv.h>)
-#include <iconv.h>
-#endif
-#include <cstdlib>
 #include <cstring>
-#include <ctime>
 #if __has_include("sys/stat.h")
 #include <sys/stat.h>
 #endif
-#include <cerrno>
 #include <utility>
 #include "exfat.hpp"
 #include "exfat_dir.hpp"
-#include "fat.hpp"
 #include "fat_common.hpp"
 #include "src/common.hpp"
 #include "src/dir.hpp"
-#include "src/intrf.hpp"
-#include "src/lang.h"
 #include "src/log.hpp"
 #include "src/setdate.hpp"
 
@@ -61,133 +53,12 @@
 struct exfat_dir_struct : dir_data_t
 {
   struct exfat_super_block *boot_sector;
-#ifdef HAVE_ICONV
-  iconv_t cd;
-#endif
   auto get_dir(disk_t &disk_car, const partition_t &partition,
                 const unsigned long int first_inode, dir_list_t &list) -> int final;
   auto copy_file(disk_t &disk_car, const partition_t &partition,
                           const file_info_t &file) -> copy_file_t final;
   void close() final;
 };
-
-#if 0
-static inline void exfat16_towchar(wchar_t *dst, const uint8_t *src, size_t len)
-{
-	while (len--) {
-		*dst++ = src[0] | (src[1] << 8);
-		src += 2;
-	}
-}
-#endif
-
-#ifdef HAVE_ICONV
-static auto exfat_ucstoutf8(iconv_t cd, const unsigned char *ins,
-                            const unsigned int ins_len, char **outs,
-                            const unsigned int outs_len) -> int
-{
-  const char *inp;
-  char *outp;
-  size_t inb_left, outb_left;
-  if (reinterpret_cast<intptr_t>(cd) == -1)
-    return -1;
-
-  outp      = *outs;
-  inp       = reinterpret_cast<const char *>(ins);
-  inb_left  = ins_len;
-  outb_left = outs_len - 1; // reserve 1 byte for NUL
-
-  if (iconv(cd, const_cast<char **>(&inp), &inb_left, &outp, &outb_left) ==
-      static_cast<size_t>(-1))
-  {
-    // Regardless of the value of errno
-    log_error("exfat_ucstoutf8: iconv failed {}", strerror(errno));
-    return -1;
-  }
-  *outp = '\0';
-  return 0;
-}
-#else
-/*
- *              Convert a UTF-16LE text to UTF-8
- *      Note : wcstombs() not used because on Linux it fails for characters
- *      not present in current locale
- *      Returns size or zero for invalid input
- */
-
-static auto makeutf8(char *utf8, const char *utf16, int length) -> unsigned int
-{
-  int i;
-  unsigned int size;
-  unsigned int rem;
-  enum : uint8_t
-  {
-    BASE,
-    SURR,
-    ERR
-  } state;
-
-  size  = 0;
-  rem   = 0;
-  state = BASE;
-  for (i = 0; i < 2 * length; i += 2)
-  {
-    switch (state)
-    {
-    case BASE:
-      if (utf16[i + 1] & 0xf8)
-      {
-        if ((utf16[i + 1] & 0xf8) == 0xd8)
-        {
-          if (utf16[i + 1] & 4)
-            state = ERR;
-          else
-          {
-            utf8[size++] =
-                0xf0 + (utf16[i + 1] & 7) + ((utf16[i] & 0xc0) == 0xc0);
-            utf8[size++] = 0x80 + (((utf16[i] + 64) >> 2) & 63);
-            rem          = utf16[i] & 3;
-            state        = SURR;
-          }
-        }
-        else
-        {
-          utf8[size++] = 0xe0 + ((utf16[i + 1] >> 4) & 15);
-          utf8[size++] =
-              0x80 + ((utf16[i + 1] & 15) << 2) + ((utf16[i] >> 6) & 3);
-          utf8[size++] = 0x80 + (utf16[i] & 63);
-        }
-      }
-      else if ((utf16[i] & 0x80) || utf16[i + 1])
-      {
-        utf8[size++] =
-            0xc0 + ((utf16[i + 1] & 15) << 2) + ((utf16[i] >> 6) & 3);
-        utf8[size++] = 0x80 + (utf16[i] & 63);
-      }
-      else
-        utf8[size++] = utf16[i];
-      break;
-    case SURR:
-      if ((utf16[i + 1] & 0xfc) == 0xdc)
-      {
-        utf8[size++] = 0x80 + (rem << 4) + ((utf16[i + 1] & 3) << 2) +
-                       ((utf16[i] >> 6) & 3);
-        utf8[size++] = 0x80 + (utf16[i] & 63);
-        state        = BASE;
-      }
-      else
-        state = ERR;
-      break;
-    case ERR:
-      break;
-    }
-  }
-  utf8[size] = 0;
-  if (state != BASE)
-    state = ERR;
-  return (state == ERR ? 0 : size);
-}
-#endif
 
 static auto exfat_get_next_cluster(disk_t &disk_car,
                                    const partition_t &partition,
@@ -245,7 +116,6 @@ static auto dir_exfat_aux(const unsigned char *buffer, const unsigned int size,
           std::start_lifetime_as<struct exfat_file_entry>(&buffer[offset]);
       file_info_t new_file;
       sec_count        = entry->sec_count;
-      new_file.name.resize(512);
       new_file.st_ino  = 0;
       new_file.st_mode =
           EXFAT_MKMODE(entry->attr,
@@ -278,27 +148,20 @@ static auto dir_exfat_aux(const unsigned char *buffer, const unsigned int size,
       }
       else if ((buffer[offset] & 0x7fu) == 0x41)
       {
-        char *outs;
         unsigned int i;
-        unsigned int j;
-        for (j = 0; j < 255 && current_file->name[j] != '\0'; j++)
+        for (i = 1; i < 16 &&
+                    reinterpret_cast<const char16_t *>(buffer + offset)[i] != 0;
+             i++)
           ;
-        for (i = 2;
-             i < 32 && (buffer[offset + i] != 0 || buffer[offset + i + 1] != 0);
-             i += 2)
-          ;
-        i -= 2;
-        outs = &current_file->name[j];
-#ifdef HAVE_ICONV
-        if (exfat_ucstoutf8(dir_data.cd, &buffer[offset + 2], i, &outs, 512 - j) < 0)
-        {
-          for (i = 2; i < 32; i += 2)
-            current_file->name[j++] = buffer[offset + i];
-          current_file->name[j] = '\0';
-        }
-#else
-        makeutf8(outs, (const char *)&buffer[offset + 2], i);
-#endif
+        i--;
+
+        std::string tmp;
+        std::ignore = UCSle2str(
+            tmp,
+            std::span(reinterpret_cast<const char16_t *>(&buffer[offset + 2]),
+                      i)
+        );
+        current_file->name += tmp;
       }
       sec_count--;
     }
@@ -446,22 +309,12 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
   dir_data->capabilities     = CAPA_LIST::DELETED;
   dir_data->local_dir.clear();
   dir_data->boot_sector = exfat_header;
-#ifdef HAVE_ICONV
-  if (reinterpret_cast<intptr_t>(dir_data->cd = iconv_open("UTF-8", "UTF-16LE")) == -1)
-  {
-    log_error("dir_partition_exfat_init: iconv_open failed");
-  }
-#endif
   return {dir_data};
 }
 
 void exfat_dir_struct::close()
 {
   delete boot_sector;
-#ifdef HAVE_ICONV
-  if (reinterpret_cast<intptr_t>(cd) != -1)
-    iconv_close(cd);
-#endif
 }
 
 auto exfat_dir_struct::copy_file(disk_t &disk, const partition_t &partition,
