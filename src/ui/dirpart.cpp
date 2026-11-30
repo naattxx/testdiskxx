@@ -164,11 +164,11 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
     if (LINUX_S_ISDIR(dir_list[currentFile].st_mode) &&
         new_path != dir_data->current_directory)
     {
-      dir_data->current_directory = std::move(new_path);
       if (new_path.filename() == "..")
         inodes.pop();
       else
         inodes.push(dir_data->current_inode);
+      dir_data->current_directory = std::move(new_path);
       dir_data->current_inode     = dir_list[currentFile].st_ino;
       dir_list.clear();
       dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
