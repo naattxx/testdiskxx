@@ -405,7 +405,8 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
   set_secwest();
   /* Load boot sector */
   exfat_header = new struct exfat_super_block;
-  if (disk.pread(disk, exfat_header, 0x200, partition.part_offset) != 0x200)
+  if (disk.pread(disk, exfat_header, EXFAT_BS_SIZE, partition.part_offset) !=
+      EXFAT_BS_SIZE)
   {
     log_error("Can't read exFAT boot sector.");
     delete exfat_header;
