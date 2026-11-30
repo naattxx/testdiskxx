@@ -231,7 +231,7 @@ static auto dir_exfat_aux(const unsigned char *buffer, const unsigned int size,
    * 0xE2 Windows CE ACL
    *
    */
-  std::optional<file_info_t> current_file;
+  std::optional<file_info_t&> current_file;
   unsigned int offset    = 0;
   unsigned int sec_count = 0;
   for (offset = 0; offset < size; offset += 0x20)
@@ -257,8 +257,8 @@ static auto dir_exfat_aux(const unsigned char *buffer, const unsigned int size,
       new_file.td_ctime = date_dos2unix(to_little_endian(entry->ctime), to_little_endian(entry->cdate));
       new_file.td_mtime = date_dos2unix(to_little_endian(entry->mtime), to_little_endian(entry->mdate));
       new_file.status = file_status{.deleted = (entry->type & 0x80u) == 0x80};
-      current_file = new_file;
-      dir_list.push_back(new_file);
+      dir_list.push_back(std::move(new_file));
+      current_file = dir_list.back();
     }
     else if (sec_count > 0 && current_file)
     {
