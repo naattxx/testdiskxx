@@ -50,6 +50,7 @@
 #include <filesystem>
 #include <format>
 #include <ranges>
+#include <stack>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -115,8 +116,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
   dir_data_t *dir_data = tmp.value_or(nullptr);
   dir_list_t dir_list{};
 
-  static constexpr int first_file_index = 2;
-  int currentFile                       = 0;
+  int currentFile = 0;
   std::vector<std::string> menuEntries;
 
   std::string_view error_msg;
@@ -155,6 +155,8 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
   if (!error_msg.empty())
     log_warning(error_msg);
 
+  std::stack<uint32_t> inodes;
+
   auto enter_folder = [&] -> void {
     auto new_path =
         std::filesystem::weakly_canonical(dir_data->current_directory /
@@ -163,6 +165,10 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
         new_path != dir_data->current_directory)
     {
       dir_data->current_directory = std::move(new_path);
+      if (new_path.filename() == "..")
+        inodes.pop();
+      else
+        inodes.push(dir_data->current_inode);
       dir_data->current_inode     = dir_list[currentFile].st_ino;
       dir_list.clear();
       dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
@@ -170,6 +176,22 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
                     std::ranges::to<std::vector<std::string>>();
     }
   };
+  auto exit_folder = [&] -> void {
+    auto new_path = dir_data->current_directory.parent_path();
+    if (new_path != dir_data->current_directory)
+    {
+      dir_data->current_directory = std::move(new_path);
+      dir_data->current_inode     = inodes.top();
+      inodes.pop();
+      dir_list.clear();
+      dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
+      menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
+                    std::ranges::to<std::vector<std::string>>();
+    }
+  };
+
+  const int first_file_index =
+      !dir_list.empty() && dir_list.front().name == "." ? 2 : 0;
 
   Component root;
   auto dir_menu =
@@ -222,8 +244,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
         }
         if (event == Event::ArrowLeft)
         {
-          currentFile = 1; // ".."
-          enter_folder();
+          exit_folder();
           return true;
         }
         if (event == Event::Character(':'))
@@ -347,7 +368,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
                   hbox({
                       bold(text("'q'")),
                       text(" to quit"),
-                      dir_list.size() > first_file_index
+                      dir_list.size() > static_cast<unsigned>(first_file_index)
                           ? hflow({
                                 text(", "),
                                 bold(text("':'")),
@@ -365,7 +386,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
                             })
                           : emptyElement(),
                   }),
-                  dir_list.size() > first_file_index
+                  dir_list.size() > static_cast<unsigned>(first_file_index)
                       ? hbox({
                             bold(text("'C'")),
                             text(" to copy the selected files"),

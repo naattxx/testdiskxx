@@ -97,7 +97,7 @@ using dir_list_t = std::vector<file_info_t>;
 struct dir_data_t
 {
     std::filesystem::path current_directory;
-    unsigned long int current_inode;
+    uint32_t current_inode;
     int verbose;
     unsigned int param;
     CAPA_LIST capabilities;
