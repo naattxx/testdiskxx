@@ -67,7 +67,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ env.BUILD_TYPE }}-
       - name: Setup Cpp
-        uses: aminya/setup-cpp@15a6bd8cf39030f88b5da3d203a829ec4eea4955
+        uses: aminya/setup-cpp@3006fc52cbd7f8c3cfe211a20e77b9c096d0a010
         with:
           compiler: ${{ matrix.compiler }}
           ccache: true
