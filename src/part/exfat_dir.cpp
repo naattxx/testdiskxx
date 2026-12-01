@@ -169,11 +169,11 @@ static auto dir_exfat_aux(const unsigned char *buffer, const unsigned int size,
   return 0;
 }
 
-enum exfat_method_t : uint8_t
+enum class exfat_method_t : uint8_t
 {
-  exFAT_FOLLOW_CLUSTER,
-  exFAT_NEXT_FREE_CLUSTER,
-  exFAT_NEXT_CLUSTER,
+  FOLLOW_CLUSTER,
+  NEXT_FREE_CLUSTER,
+  NEXT_CLUSTER,
 };
 
 static auto is_EOC(const unsigned int cluster) -> bool
@@ -193,7 +193,7 @@ auto exfat_dir_struct::get_dir(disk_t &disk, const partition_t &partition,
   auto *buffer_dir = new unsigned char[NBR_CLUSTER_MAX << cluster_shift] {};
   unsigned int nbr_cluster;
   const unsigned int total_clusters = to_little_endian(exfat_header->total_clusters);
-  exfat_method_t exfat_meth         = exFAT_FOLLOW_CLUSTER;
+  exfat_method_t exfat_meth         = exfat_method_t::FOLLOW_CLUSTER;
   int stop                          = 0;
   const uint64_t start_exfat1 =
       static_cast<uint64_t>(to_little_endian(exfat_header->fat_blocknr))
@@ -219,7 +219,7 @@ auto exfat_dir_struct::get_dir(disk_t &disk, const partition_t &partition,
     }
     if (stop == 0)
     {
-      if (exfat_meth == exFAT_FOLLOW_CLUSTER)
+      if (exfat_meth == exfat_method_t::FOLLOW_CLUSTER)
       {
         const unsigned int next_cluster =
             exfat_get_next_cluster(disk, partition, start_exfat1, cluster);
@@ -231,7 +231,7 @@ auto exfat_dir_struct::get_dir(disk_t &disk, const partition_t &partition,
 #if 0
 	  /* FIXME: experimental */
 	  if(cluster==first_cluster && (dir_data->param & FLAG_LIST::DELETED)==FLAG_LIST::DELETED)
-	    exfat_meth=exFAT_NEXT_FREE_CLUSTER;	/* Recovery of a deleted directory */
+	    exfat_meth=exfat_method_t::NEXT_FREE_CLUSTER;	/* Recovery of a deleted directory */
 	  else
 	    cluster=0;			/* Stop directory listing */
 #else
@@ -240,11 +240,11 @@ auto exfat_dir_struct::get_dir(disk_t &disk, const partition_t &partition,
         }
         else
           exfat_meth =
-              exFAT_NEXT_CLUSTER; /* exFAT is corrupted, don't trust it */
+              exfat_method_t::NEXT_CLUSTER; /* exFAT is corrupted, don't trust it */
       }
-      if (exfat_meth == exFAT_NEXT_CLUSTER)
+      if (exfat_meth == exfat_method_t::NEXT_CLUSTER)
         cluster++;
-      else if (exfat_meth == exFAT_NEXT_FREE_CLUSTER)
+      else if (exfat_meth == exfat_method_t::NEXT_FREE_CLUSTER)
       { /* Deleted directories are composed of "free" clusters */
 #if 0
 	while(++cluster<total_clusters &&
@@ -327,7 +327,7 @@ auto exfat_dir_struct::copy_file(disk_t &disk, const partition_t &partition,
   auto *buffer_file = new char[1u << cluster_shift];
   unsigned int cluster;
   uint64_t file_size        = file.st_size;
-  exfat_method_t exfat_meth = exFAT_FOLLOW_CLUSTER;
+  exfat_method_t exfat_meth = exfat_method_t::FOLLOW_CLUSTER;
   uint64_t start_exfat1;
   unsigned long int clus_blocknr;
   unsigned long int total_clusters;
@@ -375,21 +375,21 @@ auto exfat_dir_struct::copy_file(disk_t &disk, const partition_t &partition,
     file_size -= toread;
     if (file_size > 0)
     {
-      if (exfat_meth == exFAT_FOLLOW_CLUSTER)
+      if (exfat_meth == exfat_method_t::FOLLOW_CLUSTER)
       {
         const unsigned int next_cluster =
             exfat_get_next_cluster(disk, partition, start_exfat1, cluster);
         if (next_cluster >= 2 && next_cluster <= total_clusters)
           cluster = next_cluster;
         else if (cluster == file.st_ino && next_cluster == 0)
-          exfat_meth = exFAT_NEXT_FREE_CLUSTER; /* Recovery of a deleted file */
+          exfat_meth = exfat_method_t::NEXT_FREE_CLUSTER; /* Recovery of a deleted file */
         else
           exfat_meth =
-              exFAT_NEXT_CLUSTER; /* exFAT is corrupted, don't trust it */
+              exfat_method_t::NEXT_CLUSTER; /* exFAT is corrupted, don't trust it */
       }
-      if (exfat_meth == exFAT_NEXT_CLUSTER)
+      if (exfat_meth == exfat_method_t::NEXT_CLUSTER)
         cluster++;
-      else if (exfat_meth == exFAT_NEXT_FREE_CLUSTER)
+      else if (exfat_meth == exfat_method_t::NEXT_FREE_CLUSTER)
       { /* Deleted file are composed of "free" clusters */
         while (++cluster < total_clusters &&
                exfat_get_next_cluster(disk, partition, start_exfat1, cluster) !=
