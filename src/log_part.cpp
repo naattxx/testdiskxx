@@ -1,4 +1,3 @@
-#include <cstdio>
 #include <format>
 #include <string>
 #include "common.hpp"
@@ -14,11 +13,11 @@ void log_partition(const disk_t &disk, const partition_t &partition)
     log_info(std::format("{}", msg));
     const std::string part_size_str = size_to_unit(partition.part_size);
     if (!partition.info.empty())
-        log_info("\n     {}, {}", partition.info, part_size_str);
+        log_info("{}, {}", partition.info, part_size_str);
 }
 
 void log_all_partitions(const disk_t &disk, const list_part_t &list_part)
 {
-    for (const partition_t &element : list_part)
-        log_partition(disk, element);
+    for (const partition_t &partition : list_part)
+        log_partition(disk, partition);
 }
