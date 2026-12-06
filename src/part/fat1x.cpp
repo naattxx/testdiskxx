@@ -167,7 +167,7 @@ auto fat1x_boot_sector(disk_t &disk_car, partition_t &partition,
     }
     else
     {
-      // log_flush();
+      log_flush();
 #ifdef HAVE_NCURSES
       command = screen_buffer_display_ext(stdscr, options, menu_fat1x, &menu);
 #else

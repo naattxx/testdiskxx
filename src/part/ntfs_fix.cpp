@@ -185,7 +185,7 @@ auto mft_state::get(disk_t &disk, partition_t &partition, const int verbose,
   // dump_log(buffer_mft, mftmirr_size_bytes);
   // log_info("MFT mirror");
   // dump_log(buffer_mftmirr, mftmirr_size_bytes);
-  // log_flush();
+  log_flush();
 #endif
   /*
   The idea is to use the internal IO redirector built-in TestDisk

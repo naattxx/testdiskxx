@@ -24,6 +24,11 @@ enum class TD_LOG : uint8_t
 #define log_verbose(...) (file_logger ? file_logger->verbose(__VA_ARGS__) : (void)0)
 #define log_debug(...) (file_logger ? file_logger->debug(__VA_ARGS__) : (void)0)
 #define log_trace(...) (file_logger ? file_logger->trace(__VA_ARGS__) : (void)0)
+constexpr void log_flush()
+{
+  if (file_logger)
+    file_logger->flush();
+}
 
 auto log_open(std::string &logfile, TD_LOG create_log) -> bool;
 void log_close();

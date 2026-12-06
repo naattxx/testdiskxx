@@ -46,7 +46,7 @@ auto disk_t::is_hpa_or_dco() const noexcept -> unsigned int
             log_warning("{}: Host Protected Area (HPA) present.\n", device);
         if (res & 2u)
             log_warning("{}: Device Configuration Overlay (DCO) present.\n", device);
-        // log_flush();
+        log_flush();
     }
 #endif
     return res;

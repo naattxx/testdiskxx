@@ -217,7 +217,7 @@ auto HFS_HFSP_boot_sector(disk_t &disk, partition_t &partition,
     }
     else
     {
-      ; // log_flush();
+      log_flush();
 #ifdef HAVE_NCURSES
       wredrawln(stdscr, 0, getmaxy(stdscr));
       command = screen_buffer_display_ext(stdscr, options, menu_hfsp, &menu);

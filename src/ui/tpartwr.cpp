@@ -87,7 +87,7 @@ auto interface_write(disk_t &disk_car, list_part_t &list_part,
       options[1]=0;
       if(can_search_deeper)
 	strcat(options,"S");
-      //log_flush();
+      log_flush();
 #ifdef HAVE_NCURSES
       command=screen_buffer_display_ext(stdscr, options, menuWrite,menu);
 #endif
@@ -134,7 +134,7 @@ auto interface_write(disk_t &disk_car, list_part_t &list_part,
       if(can_ask_minmax_ext)
 	strcat(options,"E");
       screen_buffer_to_log();
-      //log_flush();
+      log_flush();
 #ifdef HAVE_NCURSES
       command=screen_buffer_display_ext(stdscr,options,menuWrite,menu);
 #else
