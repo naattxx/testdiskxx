@@ -1,5 +1,7 @@
 #include "log.hpp"
 #include "spdlog/sinks/basic_file_sink.h"
+#include <chrono>
+#include <spdlog/common.h>
 #include <spdlog/spdlog.h>
 
 using namespace spdlog;
@@ -18,6 +20,8 @@ auto log_open(std::string &logfile, TD_LOG create_log) -> bool
         spdlog::error("Log init failed: {}", ex.what());
         return false;
     }
+
+    spdlog::flush_every(std::chrono::seconds(5));
 
     return true;
 }
