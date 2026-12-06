@@ -28,7 +28,10 @@
 #include <cstring>
 #include <ctime>
 
+#include <format>
 #include <memory>
+#include <source_location>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -101,7 +104,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
         ))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      log_error("fat32_set_part_name() cannot read FAT32 root cluster.\n");
+      log_error("fat32_set_part_name() cannot read FAT32 root cluster.");
 #endif
     }
     else
@@ -132,7 +135,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
   if (partition.fsname.empty())
   {
 #ifndef DISABLED_FOR_FRAMAC
-    log_info("set_FAT_info: name from BS used\n");
+    log_info("set_FAT_info: name from BS used");
 #endif
     partition.set_name_chomp(
         std::string_view(reinterpret_cast<const char *>(fat_header) + FAT32_PART_NAME, 11)
@@ -262,74 +265,77 @@ auto log_fat2_info(const struct fat_boot_sector *fh1,
   switch (upart_type)
   {
   case UP_FAT12:
-    log_info("\nFAT12\n");
+    log_info("FAT12:");
     break;
   case UP_FAT16:
-    log_info("\nFAT16\n");
+    log_info("FAT16:");
     break;
   case UP_FAT32:
-    log_info("\nFAT32\n");
+    log_info("FAT32:");
     break;
   default:
     return 1;
   }
-  log_info("sector_size  {} {}\n", fat_sector_size(fh1), fat_sector_size(fh2));
-  log_info("cluster_size {} {}\n", fh1->sectors_per_cluster,
+  log_info("sector_size  {} {}", fat_sector_size(fh1), fat_sector_size(fh2));
+  log_info("cluster_size {} {}", fh1->sectors_per_cluster,
            fh2->sectors_per_cluster);
-  log_info("reserved     {} {}\n", to_little_endian(fh1->reserved), to_little_endian(fh2->reserved));
-  log_info("fats         {} {}\n", fh1->fats, fh2->fats);
-  log_info("dir_entries  {} {}\n", get_dir_entries(fh1), get_dir_entries(fh2));
-  log_info("sectors      {} {}\n", fat_sectors(fh1), fat_sectors(fh2));
-  log_info("media        %02X %02X\n", fh1->media, fh2->media);
-  log_info("fat_length   {} {}\n", to_little_endian(fh1->fat_length),
+  log_info("reserved     {} {}", to_little_endian(fh1->reserved),
+           to_little_endian(fh2->reserved));
+  log_info("fats         {} {}", fh1->fats, fh2->fats);
+  log_info("dir_entries  {} {}", get_dir_entries(fh1), get_dir_entries(fh2));
+  log_info("sectors      {} {}", fat_sectors(fh1), fat_sectors(fh2));
+  log_info("media        {:02X} {:02X}", fh1->media, fh2->media);
+  log_info("fat_length   {} {}", to_little_endian(fh1->fat_length),
            to_little_endian(fh2->fat_length));
-  log_info("secs_track   {} {}\n", to_little_endian(fh1->secs_track),
+  log_info("secs_track   {} {}", to_little_endian(fh1->secs_track),
            to_little_endian(fh2->secs_track));
-  log_info("heads        {} {}\n", to_little_endian(fh1->heads), to_little_endian(fh2->heads));
-  log_info("hidden       {} {}\n", (unsigned int)to_little_endian(fh1->hidden),
-           (unsigned int)to_little_endian(fh2->hidden));
-  log_info("total_sect   {} {}\n", (unsigned int)to_little_endian(fh1->total_sect),
-           (unsigned int)to_little_endian(fh2->total_sect));
+  log_info("heads        {} {}", to_little_endian(fh1->heads),
+           to_little_endian(fh2->heads));
+  log_info("hidden       {} {}", to_little_endian(fh1->hidden),
+           to_little_endian(fh2->hidden));
+  log_info("total_sect   {} {}", to_little_endian(fh1->total_sect),
+           to_little_endian(fh2->total_sect));
   if (upart_type == UP_FAT32)
   {
-    log_info("fat32_length {} {}\n", (unsigned int)to_little_endian(fh1->fat32_length),
-             (unsigned int)to_little_endian(fh2->fat32_length));
-    log_info("flags        %04X %04X\n", to_little_endian(fh1->flags), to_little_endian(fh2->flags));
-    log_info("version      {}.{}  {}.{}\n", fh1->version[0], fh1->version[1],
+    log_info("fat32_length {} {}", to_little_endian(fh1->fat32_length),
+             to_little_endian(fh2->fat32_length));
+    log_info("flags        {:04X} {:04X}", to_little_endian(fh1->flags), to_little_endian(fh2->flags));
+    log_info("version      {}.{}  {}.{}", fh1->version[0], fh1->version[1],
              fh2->version[0], fh2->version[1]);
-    log_info("root_cluster {} {}\n", (unsigned int)to_little_endian(fh1->root_cluster),
-             (unsigned int)to_little_endian(fh2->root_cluster));
-    log_info("info_sector  {} {}\n", to_little_endian(fh1->info_sector),
+    log_info("root_cluster {} {}", to_little_endian(fh1->root_cluster),
+             to_little_endian(fh2->root_cluster));
+    log_info("info_sector  {} {}", to_little_endian(fh1->info_sector),
              to_little_endian(fh2->info_sector));
-    log_info("backup_boot  {} {}\n", to_little_endian(fh1->backup_boot),
+    log_info("backup_boot  {} {}", to_little_endian(fh1->backup_boot),
              to_little_endian(fh2->backup_boot));
-    log_info("free_count   ");
-    if (fat32_get_free_count(reinterpret_cast<const unsigned char *>(fh1),
-                             sector_size) == 0xFFFFFFFF)
-      log_info("uninitialised ");
-    else
-      log_info("{} ",
-               fat32_get_free_count((const unsigned char *)fh1, sector_size));
-    if (fat32_get_free_count(reinterpret_cast<const unsigned char *>(fh2),
-                             sector_size) == 0xFFFFFFFF)
-      log_info("uninitialised");
-    else
-      log_info("{}",
-               fat32_get_free_count((const unsigned char *)fh2, sector_size));
-    log_info("\nnext_free    ");
-    if (fat32_get_next_free(reinterpret_cast<const unsigned char *>(fh1),
-                            sector_size) == 0xFFFFFFFF)
-      log_info("uninitialised ");
-    else
-      log_info("{} ",
-               fat32_get_next_free((const unsigned char *)fh1, sector_size));
-    if (fat32_get_next_free(reinterpret_cast<const unsigned char *>(fh2),
-                            sector_size) == 0xFFFFFFFF)
-      log_info("uninitialised\n");
-    else
-      log_info("{}\n",
-               fat32_get_next_free((const unsigned char *)fh2, sector_size));
-  }
+
+    log_info(
+        "free_count   {} {}",
+        fat32_get_free_count(reinterpret_cast<const unsigned char *>(fh1),
+                             sector_size) == 0xFFFFFFFF
+            ? "uninitialised"
+            : std::to_string(fat32_get_free_count((const unsigned char *)fh1,
+                                                  sector_size)),
+        fat32_get_free_count(reinterpret_cast<const unsigned char *>(fh2),
+                             sector_size) == 0xFFFFFFFF
+            ? "uninitialised"
+            : std::to_string(fat32_get_free_count((const unsigned char *)fh2,
+                                                  sector_size))
+    );
+    log_info(
+        "next_free    {} {}\n",
+        fat32_get_next_free(reinterpret_cast<const unsigned char *>(fh1),
+                            sector_size) == 0xFFFFFFFF
+            ? "uninitialised"
+            : std::to_string(fat32_get_next_free((const unsigned char *)fh1,
+                                                 sector_size)),
+        fat32_get_next_free(reinterpret_cast<const unsigned char *>(fh2),
+                            sector_size) == 0xFFFFFFFF
+            ? "uninitialised"
+            : std::to_string(fat32_get_next_free((const unsigned char *)fh2,
+                                                 sector_size))
+    );
+    }
 #endif
   return 0;
 }
@@ -344,7 +350,7 @@ auto check_FAT(disk_t &disk_car, partition_t &partition, const int verbose)
   {
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_FAT: can't read FAT boot sector\n");
-    log_error("check_FAT: can't read FAT boot sector\n");
+    log_error("check_FAT: can't read FAT boot sector");
 #endif
     return 1;
   }
@@ -500,7 +506,8 @@ auto get_next_cluster(disk_t &disk, const partition_t &partition,
     return get_next_cluster_fat32(disk, partition, offset, cluster);
   default:
 #ifndef DISABLED_FOR_FRAMAC
-    log_critical("fat.c get_next_cluster unknown fat type\n");
+    constexpr std::source_location current = std::source_location::current();
+    log_critical("{} {} unknown fat type", current.file_name(), __func__);
 #endif
     return 0;
   }
@@ -535,7 +542,8 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
     break;
   default:
 #ifndef DISABLED_FOR_FRAMAC
-    log_critical("fat.c set_next_cluster unknown fat type\n");
+    constexpr std::source_location current = std::source_location::current();
+    log_critical("{} {} unknown fat type", current.file_name(), __func__);
 #endif
     return 1;
   }
@@ -547,7 +555,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
                          buffer_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
-    log_error("set_next_cluster read error\n");
+    log_error("{} read error", __func__);
 #endif
     return 1;
   }
@@ -589,7 +597,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
                          buffer_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
-    log_error("Write error: set_next_cluster write error\n");
+    log_error("{} write error", __func__);
 #endif
     return 1;
   }
@@ -618,7 +626,7 @@ auto fat32_get_prev_cluster(disk_t &disk_car, const partition_t &partition,
                              disk_car.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
-        log_error("fat32_get_prev_cluster error\n");
+        log_error("{} error", __func__);
 #endif
         return 0;
       }
@@ -668,7 +676,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
   if (verbose > 1 || dump_ind)
   {
-    log_trace("test_FAT");
+    log_trace(__func__);
     log_partition(disk_car, partition);
   }
 #endif
@@ -706,7 +714,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   case 1:
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_FAT: Unusual, only one FAT\n");
-    log_warning("check_FAT: Unusual, only one FAT\n");
+    log_warning("check_FAT: Unusual, only one FAT");
 #endif
     break;
   case 2:
@@ -714,7 +722,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   default:
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_FAT: Bad number {} of FAT\n", fat_header->fats);
-    log_error("check_FAT: Bad number {} of FAT\n", fat_header->fats);
+    log_error("check_FAT: Bad number {} of FAT", fat_header->fats);
 #endif
     return 1;
   }
@@ -728,7 +736,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     );
     log_error(
         "check_FAT: number of bytes per sector mismatches {} (FAT) != {} "
-        "(HD)\n",
+        "(HD)",
         fat_sector_size(fat_header), disk_car.sector_size
     );
 #endif
@@ -750,7 +758,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
   if (verbose > 1)
   {
-    log_info("number of cluster = {}\n", no_of_cluster);
+    log_info("number of cluster = {}", no_of_cluster);
   }
 #endif
   if (fat_header->media != 0xF0 && fat_header->media < 0xF8)
@@ -758,7 +766,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_FAT: Bad media descriptor (0x%02x!=0xf8)\n",
                       fat_header->media);
-    log_error("check_FAT: Bad media descriptor (0x%02x!=0xf8)\n",
+    log_error("check_FAT: Bad media descriptor (0x{:02x}!=0xf8)s",
               fat_header->media);
 #endif
     return 1;
@@ -768,7 +776,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0)
     {
-      log_info("FAT12 at {}/{}/{}\n",
+      log_info("FAT12 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -787,7 +795,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
       );
       log_warning(
           "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
-          "1.\n",
+          "1.",
           to_little_endian(fat_header->reserved)
       );
     }
@@ -818,13 +826,13 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (memcmp(buffer + FAT_NAME1, "FAT12   ", 8) != 0) /* 2 Mo max */
     {
       screen_buffer_add("Should be marked as FAT12\n");
-      log_warning("Should be marked as FAT12\n");
+      log_warning("Should be marked as FAT12");
     }
     if (fat_header->media != 0xF0)
     {
       screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf0)\n",
                         fat_header->media);
-      log_warning("check_FAT: Unusual media descriptor (0x%02x!=0xf0)\n",
+      log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf0)",
                   fat_header->media);
     }
 #endif
@@ -834,7 +842,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0)
     {
-      log_info("FAT16 at {}/{}/{}\n",
+      log_info("FAT16 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -848,7 +856,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
       );
       log_warning(
           "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
-          "1.\n",
+          "1.",
           to_little_endian(fat_header->reserved)
       );
     }
@@ -878,13 +886,13 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (memcmp(buffer + FAT_NAME1, "FAT16   ", 8) != 0)
     {
       screen_buffer_add("Should be marked as FAT16\n");
-      log_warning("Should be marked as FAT16\n");
+      log_warning("Should be marked as FAT16");
     }
     if (fat_header->media != 0xF8)
     { /* the only value I have ever seen is 0xF8 */
       screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
                         fat_header->media);
-      log_warning("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
+      log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
                   fat_header->media);
     }
 #endif
@@ -894,7 +902,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0)
     {
-      log_info("FAT32 at {}/{}/{}\n",
+      log_info("FAT32 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -928,7 +936,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     {
 #ifndef DISABLED_FOR_FRAMAC
       screen_buffer_add("Bad root_cluster\n");
-      log_error("Bad root_cluster\n");
+      log_error("Bad root_cluster");
 #endif
       return 1;
     }
@@ -942,13 +950,13 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (memcmp(buffer + FAT_NAME2, "FAT32   ", 8) != 0)
     {
       screen_buffer_add("Should be marked as FAT32\n");
-      log_warning("Should be marked as FAT32\n");
+      log_warning("Should be marked as FAT32");
     }
     if (fat_header->media != 0xF8)
     { /* the only value I have ever seen is 0xF8 */
       screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
                         fat_header->media);
-      log_warning("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
+      log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
                   fat_header->media);
     }
     if (fat_header->BS_DrvNum != 0 &&
@@ -956,7 +964,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     {
       screen_buffer_add("Warning: Unusual drive number (0x%02x!=0x80)\n",
                         fat_header->BS_DrvNum);
-      log_warning("Warning: Unusual drive number (0x%02x!=0x80)\n",
+      log_warning("Warning: Unusual drive number (0x{:02x}!=0x80)",
                   fat_header->BS_DrvNum);
     }
 #endif
@@ -971,39 +979,33 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
                         static_cast<long unsigned>(
                             partition.part_size / fat_sector_size(fat_header)
                         ));
-      log_error("test_FAT size boot_sector {} > partition {}\n",
-                (long unsigned)part_size,
-                (long unsigned)(partition.part_size /
-                                fat_sector_size(fat_header)));
+      log_error("test_FAT size boot_sector {} > partition {}", part_size,
+                (partition.part_size / fat_sector_size(fat_header)));
 #endif
       return 1;
     }
 
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0 && part_size != partition.part_size)
-      log_info(
-          "Info: size boot_sector {}, partition {}\n", (long unsigned)part_size,
-          (long unsigned)(partition.part_size / fat_sector_size(fat_header))
-      );
+      log_info("Info: size boot_sector {}, partition {}", part_size,
+               (partition.part_size / fat_sector_size(fat_header)));
 #endif
   }
 #ifndef DISABLED_FOR_FRAMAC
   if (verbose > 0)
   {
-    log_info("FAT1 : {}-{}\n", (long unsigned)start_fat1,
-             (long unsigned)(start_fat1 + fat_length - 1));
-    log_info("FAT2 : {}-{}\n", (long unsigned)start_fat2,
-             (long unsigned)(start_fat2 + fat_length - 1));
-    log_info("start_rootdir : {}", (long unsigned)start_rootdir);
-    if (no_of_cluster >= 65525) /* FAT32 */
-      log_info(" root cluster : {}",
-               (unsigned int)to_little_endian(fat_header->root_cluster));
-    log_info("\nData : {}-{}\n", (long unsigned)start_data,
-             (long unsigned)end_data);
-    log_info("sectors : {}\n", (long unsigned)part_size);
-    log_info("cluster_size : {}\n", fat_header->sectors_per_cluster);
-    log_info("no_of_cluster : {} (2 - {})\n", no_of_cluster, no_of_cluster + 1);
-    log_info("fat_length {} calculated {}\n", fat_length, fat_length_calc);
+    log_info("FAT1 : {}-{}", start_fat1, start_fat1 + fat_length - 1);
+    log_info("FAT2 : {}-{}", start_fat2, start_fat2 + fat_length - 1);
+    log_info("start_rootdir : {}{}\n", start_rootdir,
+             no_of_cluster >= 65525 ? // FAT32
+                 std::format(" root cluster : {}",
+                             to_little_endian(fat_header->root_cluster))
+                                    : "");
+    log_info("Data : {}-{}", start_data, end_data);
+    log_info("sectors : {}", part_size);
+    log_info("cluster_size : {}", fat_header->sectors_per_cluster);
+    log_info("no_of_cluster : {} (2 - {})", no_of_cluster, no_of_cluster + 1);
+    log_info("fat_length {} calculated {}", fat_length, fat_length_calc);
   }
 #endif
   if (fat_length < fat_length_calc)
@@ -1022,7 +1024,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         "Warning: number of heads/cylinder mismatches {} (FAT) != {} (HD)\n",
         to_little_endian(fat_header->heads), disk_car.geom.heads_per_cylinder
     );
-    log_warning("heads/cylinder {} (FAT) != {} (HD)\n", to_little_endian(fat_header->heads),
+    log_warning("heads/cylinder {} (FAT) != {} (HD)", to_little_endian(fat_header->heads),
                 disk_car.geom.heads_per_cylinder);
   }
   if (to_little_endian(fat_header->secs_track) != disk_car.geom.sectors_per_head)
@@ -1031,7 +1033,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         "Warning: number of sectors per track mismatches {} (FAT) != {} (HD)\n",
         to_little_endian(fat_header->secs_track), disk_car.geom.sectors_per_head
     );
-    log_warning("sect/track {} (FAT) != {} (HD)\n",
+    log_warning("sect/track {} (FAT) != {} (HD)",
                 to_little_endian(fat_header->secs_track), disk_car.geom.sectors_per_head);
   }
 #endif
@@ -1066,7 +1068,7 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
                            read_size))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      log_error("comp_FAT: can't read FAT1\n");
+      log_error("{}: can't read FAT1", __func__);
 #endif
       delete[] buffer2;
       delete[] buffer;
@@ -1076,7 +1078,7 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
                            read_size))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      log_error("comp_FAT: can't read FAT2\n");
+      log_error("{}: can't read FAT2", __func__);
 #endif
       delete[] buffer2;
       delete[] buffer;
@@ -1085,15 +1087,13 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
     if (memcmp(buffer, buffer2, read_size) != 0)
     {
 #ifndef DISABLED_FOR_FRAMAC
-      log_error("FAT differs, FAT sectors={}-{}/{}\n",
-                (unsigned long)((hd_offset - partition.part_offset) /
-                                    disk.sector_size -
-                                sect_res),
-                (unsigned long)((hd_offset - partition.part_offset +
-                                 read_size) /
-                                    disk.sector_size -
-                                sect_res),
-                fat_size);
+      log_error(
+          "FAT differs, FAT sectors={}-{}/{}",
+          (hd_offset - partition.part_offset) / disk.sector_size - sect_res,
+          (hd_offset - partition.part_offset + read_size) / disk.sector_size -
+              sect_res,
+          fat_size
+      );
 #endif
       delete[] buffer2;
       delete[] buffer;
@@ -1182,7 +1182,7 @@ auto recover_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose || dump_ind)
     {
-      log_info("\nFAT12 at {}/{}/{}\n",
+      log_info("FAT12 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -1195,7 +1195,7 @@ auto recover_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose || dump_ind)
     {
-      log_info("\nFAT16 at {}/{}/{}\n",
+      log_info("FAT16 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -1214,7 +1214,7 @@ auto recover_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose || dump_ind)
     {
-      log_info("\nFAT32 at {}/{}/{}\n",
+      log_info("FAT32 at {}/{}/{}",
                offset2cylinder(disk_car, partition.part_offset),
                offset2head(disk_car, partition.part_offset),
                offset2sector(disk_car, partition.part_offset));
@@ -1235,7 +1235,7 @@ auto recover_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     break;
   default:
 #ifndef DISABLED_FOR_FRAMAC
-    log_critical("recover_FAT unknown FAT type\n");
+    log_critical("{} unknown FAT type", __func__);
 #endif
     return 1;
   }
@@ -1270,7 +1270,7 @@ static auto test_OS2MB(const disk_t &disk,
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose || dump_ind)
     {
-      log_info("OS2MB at {}/{}/{}\n",
+      log_info("OS2MB at {}/{}/{}",
                offset2cylinder(disk, partition.part_offset),
                offset2head(disk, partition.part_offset),
                offset2sector(disk, partition.part_offset));
@@ -1292,7 +1292,7 @@ auto check_OS2MB(disk_t &disk, partition_t &partition, const int verbose) -> int
   {
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_OS2MB: Read error\n");
-    log_error("check_OS2MB: Read error\n");
+    log_error("{}: Read error", __func__);
 #endif
     return 1;
   }
@@ -1302,7 +1302,8 @@ auto check_OS2MB(disk_t &disk, partition_t &partition, const int verbose) -> int
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0)
     {
-      log_info("\n\ntest_OS2MB()\n");
+      constexpr std::source_location current = std::source_location::current();
+      log_info("\n\n{}\n", current.function_name());
       log_partition(disk, partition);
     }
 #endif
@@ -1447,7 +1448,7 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
                              disk_car.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
-        log_error("fat32_free_info read error\n");
+        log_error("{} read error", __func__);
 #endif
         *next_free  = 0xFFFFFFFF;
         *free_count = 0xFFFFFFFF;
@@ -1464,7 +1465,7 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
     }
   }
 #ifndef DISABLED_FOR_FRAMAC
-  log_info("next_free {}, free_count {}\n", *next_free, *free_count);
+  log_info("next_free {}, free_count {}", *next_free, *free_count);
 #endif
   delete[] buffer;
   return 0;
