@@ -28,6 +28,7 @@
 #include "src/ui/intrfn.hpp"
 #include "src/ui/part/ext2_sb.hpp"
 #include "dirpart.hpp"
+#include "src/ui/part/fat32.hpp"
 #include "src/ui/part/ntfs_udl.hpp"
 #include "src/ui/part/texfat.hpp"
 #include "src/ui/part/tntfs.hpp"
@@ -210,15 +211,15 @@ static void adv_menu_image_selected(disk_t &disk, const partition_t &partition)
 }
 
 static auto adv_menu_boot_selected(disk_t &disk, partition_t &partition,
-                                   const int verbose, const bool dump_ind,
+                                   const int verbose, const bool dump,
                                    const bool expert)
     -> bool
 {
-  // if (is_part_fat32(partition))
-  // {
-  //     fat32_boot_sector(disk, partition, verbose, dump_ind, expert,
-  //     current_cmd); return true;
-  // }
+  if (is_part_fat32(partition))
+  {
+      fat32_boot_sector_menu(disk, partition, verbose, dump, expert);
+      return true;
+  }
   // if (is_part_fat12(partition) || is_part_fat16(partition))
   // {
   //   fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,
@@ -233,12 +234,11 @@ static auto adv_menu_boot_selected(disk_t &disk, partition_t &partition,
       ntfs_boot_sector_menu(disk, partition, verbose, expert);
     return true;
   }
-  // if (partition.upart_type == UP_FAT32)
-  // {
-  //   fat32_boot_sector(disk, partition, verbose, dump_ind, expert,
-  //                     current_cmd);
-  //   return true;
-  // }
+  if (partition.upart_type == UP_FAT32)
+  {
+    fat32_boot_sector_menu(disk, partition, verbose, dump, expert);
+    return true;
+  }
   // if (partition.upart_type == UP_FAT12 || partition.upart_type == UP_FAT16)
   // {
   //   fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,

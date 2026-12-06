@@ -74,6 +74,7 @@ sources = files(
   'ui/intrface.cpp',
   'ui/intrfn.cpp',
   'ui/part/ext2_sb.cpp',
+  'ui/part/fat32.cpp',
   'ui/part/ntfs_fix.cpp',
   'ui/part/ntfs_udl.cpp',
   'ui/part/texfat.cpp',

@@ -22,15 +22,49 @@
 #ifndef _FAT32_H
 #define _FAT32_H
 #include "src/common.hpp"
+#include <bitset>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
-/*@
-  @ requires \valid(disk_car);
-  @ requires valid_disk(disk_car);
-  @ requires \valid(partition);
-  @ requires \separated(disk_car, partition);
-  @*/
-auto fat32_boot_sector(disk_t &disk_car, partition_t &partition,
-                       const int verbose, const bool dump_ind,
-                       const bool expert, char **current_cmd) -> int;
+class fat32_boot_sectors
+{
+  enum class status : uint8_t
+  {
+    OK = 0,
+    BAD,
+    CANNOT_READ,
+    OTHER_FAT,
+  };
+  class raw_bootsector
+  {
+    friend fat32_boot_sectors;
+
+  private:
+    status bootsector_status;
+
+  public:
+    std::vector<unsigned char> bootsector;
+    [[nodiscard]] auto status_text() const noexcept -> std::string_view;
+  };
+
+public:
+  struct [[nodiscard]] options
+  {
+    bool has_list, has_original, has_backup, has_repair;
+  };
+  bool are_identical;
+  std::bitset<3> equal_sector;
+  raw_bootsector original, backup;
+
+  auto get_options(int *selected) const noexcept -> options;
+  [[nodiscard]] auto dump(const std::filesystem::path &path) const noexcept
+      -> std::pair<std::string, std::string>;
+  static auto scan(disk_t &disk, partition_t &partition, bool verbose)
+      -> fat32_boot_sectors;
+};
 
 #endif

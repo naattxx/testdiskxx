@@ -21,338 +21,272 @@
  */
 #include <config.h>
 
-#include <cctype>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <memory>
-#include "src/common.hpp"
-#include "src/intrf.hpp"
-#include "src/lang.h"
-// #include "src/intrfn.hpp"
 #include "fat.hpp"
 #include "fat32.hpp"
-#include "fat_adv.hpp"
-#include "src/ui/dirpart.hpp"
-#include "src/io_redir.hpp"
+#include "src/common.hpp"
 #include "src/log.hpp"
-#include "src/log_part.hpp"
+#include "src/part/fat_common.hpp"
+#include <cstring>
+#include <exception>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <new>
+#include <print>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
-#ifdef HAVE_NCURSES
-static void dump_fat32_ncurses(disk_t &disk_car, const partition_t &partition,
-                               const unsigned char *buffer_bs,
-                               const unsigned char *buffer_backup_bs)
+auto fat32_boot_sectors::get_options(int *selected) const noexcept -> options
 {
-  WINDOW *window = newwin(LINES, COLS, 0, 0); /* full screen */
-  keypad(window, TRUE);                       /* Need it to get arrow key */
-  aff_copy(window);
-  wmove(window, 4, 0);
-  wprintw(window, "%s", disk_car->description(disk_car));
-  wmove(window, 5, 0);
-  aff_part(window, AFF_PART::ORDER | AFF_PART::STATUS, disk_car, partition);
-  mvwaddstr(window, 6, 0,
-            "Boot sector                        Backup boot sector");
-  dump2(window, buffer_bs, buffer_backup_bs, 3 * disk_car->sector_size);
-  delwin(window);
-  (void)clearok(stdscr, TRUE);
-#ifdef HAVE_TOUCHWIN
-  touchwin(stdscr);
-#endif
-}
-#endif
-
-static void dump_fat32(disk_t &disk_car, const partition_t &partition,
-                       const unsigned char *buffer_bs,
-                       const unsigned char *buffer_backup_bs,
-                       char **current_cmd)
-{
-  // log_info("Boot sector                        Backup boot sector\n");
-  // dump2_log(buffer_bs, buffer_backup_bs, 3*disk_car.sector_size);
-  log_fat2_info(
-      std::start_lifetime_as<struct fat_boot_sector>(buffer_bs),
-      std::start_lifetime_as<struct fat_boot_sector>(buffer_backup_bs),
-      UP_FAT32, disk_car.sector_size
-  );
-  if (*current_cmd == nullptr)
+  if ((original.bootsector_status == status::OK ||
+       backup.bootsector_status == status::OK) &&
+      !are_identical)
   {
-#ifdef HAVE_NCURSES
-    dump_fat32_ncurses(disk_car, partition, buffer_bs, buffer_backup_bs);
-#endif
-  }
-}
-
-auto fat32_boot_sector(disk_t &disk_car, partition_t &partition,
-                       const int verbose, const bool dump_ind,
-                       const bool expert, char **current_cmd) -> int
-{
-  unsigned char *buffer_bs;
-  unsigned char *buffer_backup_bs;
-#ifdef HAVE_NCURSES
-  const struct MenuItem menu_fat32[] = {
-      {'P', "Previous",   ""                                        },
-      {'N', "Next",       ""                                        },
-      {'Q', "Quit",       "Return to Advanced menu"                 },
-      {'L', "List",
-       "List directories and files, copy and undelete data from FAT"},
-      {'O', "Org. BS",    "Copy boot sector over backup sector"     },
-      {'B', "Backup BS",  "Copy backup boot sector over boot sector"},
-      {'R', "Rebuild BS", "Rebuild boot sector"                     },
-      {'D', "Dump",       "Dump boot sector and backup boot sector" },
-      {'C', "Repair FAT", "Very Dangerous! Expert only"             },
-      {0,   NULL,         NULL                                      }
-  };
-#endif
-  buffer_bs        = new unsigned char[3 * disk_car.sector_size];
-  buffer_backup_bs = new unsigned char[3 * disk_car.sector_size];
-  while (true)
-  {
-    const char *options;
-    unsigned int menu = 0;
-    int command;
-    screen_buffer_reset();
+    if (original.bootsector_status == status::OK &&
+        backup.bootsector_status == status::OK)
+      return {
+          .has_list     = true,
+          .has_original = true,
+          .has_backup   = true,
+          .has_repair   = false,
+      };
+    if (backup.bootsector_status == status::OK)
     {
-      int opt_over = 0;
-      int opt_B    = 0;
-      int opt_O    = 0;
-#ifdef HAVE_NCURSES
-      aff_copy(stdscr);
-      wmove(stdscr, 4, 0);
-      wprintw(stdscr, "%s", disk_car->description(disk_car));
-      mvwaddstr(stdscr, 5, 0, msg_PART_HEADER_LONG);
-      wmove(stdscr, 6, 0);
-      aff_part(stdscr, AFF_PART::ORDER | AFF_PART::STATUS, disk_car, partition);
-#endif
-      log_info("\nfat32_boot_sector\n");
-      log_partition(disk_car, partition);
-      screen_buffer_add("Boot sector\n");
-      if (static_cast<unsigned>(disk_car.pread(disk_car, buffer_bs,
-                                               3 * disk_car.sector_size,
-                                               partition.part_offset)) !=
-          3 * disk_car.sector_size)
+      *selected = 5;
+      return {
+          .has_list     = true,
+          .has_original = false,
+          .has_backup   = true,
+          .has_repair   = false,
+      };
+    }
+    *selected = 4;
+    return {
+        .has_list     = true,
+        .has_original = true,
+        .has_backup   = false,
+        .has_repair   = false,
+    };
+  }
+  if (backup.bootsector_status == status::OK)
+    return {
+        .has_list     = true,
+        .has_original = false,
+        .has_backup   = false,
+        .has_repair   = true,
+    };
+  return {
+      .has_list     = false,
+      .has_original = false,
+      .has_backup   = false,
+      .has_repair   = false,
+  };
+}
+
+auto fat32_boot_sectors::dump(const std::filesystem::path &path) const noexcept
+    -> std::pair<std::string, std::string>
+{
+  constexpr const char *original_bootsector_file_name =
+      "original_bootsector.dump";
+  constexpr const char *backup_bootsector_file_name = "backup_bootsector.dump";
+  std::pair<std::string, std::string> result {"SUCCESS", "SUCCESS"};
+  std::ofstream original_dump(path / original_bootsector_file_name);
+  if (original_dump.is_open())
+  {
+    log_info("dumping bootsector...");
+    try
+    {
+      std::println(original_dump, "Bootsector");
+      for (auto [i, ch] : original.bootsector | std::views::enumerate)
       {
-        screen_buffer_add("fat32_boot_sector: Can't read boot sector.\n");
-        memset(buffer_bs, 0, 3 * disk_car.sector_size);
-      }
-      if (test_FAT(disk_car,
-                   std::start_lifetime_as<struct fat_boot_sector>(buffer_bs),
-                   partition, verbose, false) == 0)
-      {
-        screen_buffer_add("OK\n");
-        if (partition.upart_type == UP_FAT32)
-        {
-          opt_O    = 1;
-          opt_over = 1;
-        }
-        else
-        {
-          screen_buffer_add(
-              "Warning: valid FAT bootsector but not a FAT32 one!"
-          );
-        }
-      }
-      else
-      {
-        screen_buffer_add("Bad\n");
-      }
-      screen_buffer_add("\nBackup boot sector\n");
-      if (static_cast<unsigned>(disk_car.pread(
-              disk_car, buffer_backup_bs, 3 * disk_car.sector_size,
-              partition.part_offset + 6 * disk_car.sector_size
-          )) != 3 * disk_car.sector_size)
-      {
-        screen_buffer_add(
-            "fat32_boot_sector: Can't read backup boot sector.\n"
-        );
-        memset(buffer_backup_bs, 0, 3 * disk_car.sector_size);
-      }
-      if (test_FAT(disk_car,
-                   std::start_lifetime_as<struct fat_boot_sector>(buffer_backup_bs),
-                   partition, verbose, false) == 0)
-      {
-        screen_buffer_add("OK\n");
-        if (partition.upart_type == UP_FAT32)
-        {
-          opt_B    = 1;
-          opt_over = 1;
-        }
-        else
-        {
-          screen_buffer_add(
-              "Warning: valid FAT backup bootsector but not a FAT32 one!"
-          );
-        }
-      }
-      else
-      {
-        screen_buffer_add("Bad\n");
-      }
-      screen_buffer_add("\n");
-      if ((memcmp(buffer_bs, buffer_backup_bs, 0x3E8) == 0) &&
-          memcmp(buffer_bs + 0x3F0, buffer_backup_bs + 0x3F0, 0x600 - 0x3F0) ==
-              0)
-      {
-        screen_buffer_add("Sectors are identical.\n");
-        opt_over = 0;
-      }
-      else
-      {
-        if (memcmp(buffer_bs, buffer_backup_bs, 0x200) != 0)
-          screen_buffer_add(
-              "First sectors (boot code and partition information) are not "
-              "identical.\n"
-          );
-        if ((memcmp(buffer_bs + disk_car.sector_size,
-                    buffer_backup_bs + disk_car.sector_size, 0x1E8) != 0) ||
-            (memcmp(buffer_bs + disk_car.sector_size + 0x1F0,
-                    buffer_backup_bs + disk_car.sector_size + 0x1F0,
-                    0x200 - 0x1F0) != 0))
-          screen_buffer_add(
-              "Second sectors (cluster information) are not identical.\n"
-          );
-        if (memcmp(buffer_bs + 2 * disk_car.sector_size,
-                   buffer_backup_bs + 2 * disk_car.sector_size, 0x200) != 0)
-          screen_buffer_add(
-              "Third sectors (second part of boot code) are not identical.\n"
-          );
-      }
-      screen_buffer_add("\n");
-      screen_buffer_add(
-          "A valid FAT Boot sector must be present in order to access\n"
-      );
-      screen_buffer_add("any data; even if the partition is not bootable.\n");
-      if (opt_over != 0)
-      {
-        //	assert(opt_B>0 || opt_O>0);
-        if (opt_B != 0 && opt_O != 0)
-          options = "DOBRL";
-        else if (opt_B != 0)
-        {
-          partition.sb_offset = 6 * disk_car.sector_size;
-          menu                = 5;
-          options             = "DBRL";
-        }
-        else
-        {
-          menu    = 4;
-          options = "DORL";
-        }
-      }
-      else
-      {
-        if (opt_B != 0)
-          options = "DRCL";
-        else
-          options = "DR";
+        std::print(original_dump, "{:02X}", ch);
+        if (i % 16 == 15)
+          std::println(original_dump);
       }
     }
-    screen_buffer_to_log();
-    if (*current_cmd != nullptr)
+    catch (const std::bad_alloc &)
     {
-      command = 0;
-      skip_comma_in_command(current_cmd);
-      if (check_command(current_cmd, "rebuildbs", 9) == 0)
-      {
-        command = 'R';
-      }
-      else if (check_command(current_cmd, "dump", 4) == 0)
-      {
-        command = 'D';
-      }
-      else if (check_command(current_cmd, "list", 4) == 0)
-      {
-        if (strchr(options, 'L') != nullptr)
-          command = 'L';
-      }
-      else if (check_command(current_cmd, "repairfat", 9) == 0)
-      {
-        if (strchr(options, 'C') != nullptr)
-          command = 'C';
-      }
-      else if (check_command(current_cmd, "originalfat", 11) == 0)
-      {
-        if (strchr(options, 'O') != nullptr)
-          command = 'O';
-      }
-      else if ((check_command(current_cmd, "backupfat", 9) == 0) &&
-               (strchr(options, 'B') != nullptr))
+      log_error("bad_alloc: run out of memory");
+      result.first = "run out of memory";
+    }
+    catch (const std::system_error &e)
+    {
+      log_error("{} error: {}: {}", e.code().category().name(), e.what(),
+                e.code().message());
+      result.first = "writing failed";
+    }
+    catch (const std::exception &e)
+    {
+      log_error("unexpected exception: ", e.what());
+      result.first = std::format("exeption thrown: {}", e.what());
+    }
+  }
+  else
+  {
+    log_warning("failed creating {}", path / original_bootsector_file_name);
+    result.first = "file creation failed";
+  }
 
-        command = 'B';
+  std::ofstream backup_dump(path / backup_bootsector_file_name);
+  if (backup_dump.is_open())
+  {
+    log_info("dumping backup bootsector...");
+    try
+    {
+      std::println(backup_dump, "Backup boot sector");
+      for (auto [i, ch] : original.bootsector | std::views::enumerate)
+      {
+        std::print(backup_dump, "{:02X}", ch);
+        if (i % 16 == 15)
+          std::println(backup_dump);
+      }
+    }
+    catch (const std::bad_alloc &)
+    {
+      log_error("bad_alloc: run out of memory");
+      result.second = "run out of memory";
+    }
+    catch (const std::system_error &e)
+    {
+      log_error("{} error: {}: {}", e.code().category().name(), e.what(),
+                e.code().message());
+      result.second = "writing failed";
+    }
+    catch (const std::exception &e)
+    {
+      log_error("unexpected exception: ", e.what());
+      result.second = std::format("exeption thrown: {}", e.what());
+    }
+  }
+  else
+  {
+    log_warning("failed creating {}", path / backup_bootsector_file_name);
+    result.second = "file creation failed";
+  }
+
+  return result;
+}
+auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
+                              bool verbose) -> fat32_boot_sectors
+{
+  fat32_boot_sectors boot_sectors;
+
+  boot_sectors.original.bootsector.resize(3 * disk.sector_size);
+  if (std::cmp_not_equal(disk.pread(disk,
+                                    boot_sectors.original.bootsector.data(),
+                                    boot_sectors.original.bootsector.size(),
+                                    partition.part_offset),
+                         boot_sectors.original.bootsector.size()))
+  {
+    boot_sectors.original.bootsector_status = status::CANNOT_READ;
+    boot_sectors.original.bootsector.clear();
+  }
+  if (test_FAT(disk,
+               std::start_lifetime_as<struct fat_boot_sector>(
+                   boot_sectors.original.bootsector.data()
+               ),
+               partition, verbose, false) == 0)
+  {
+    if (partition.upart_type == UP_FAT32)
+    {
+      boot_sectors.original.bootsector_status = status::OK;
     }
     else
     {
-      ; // log_flush();
-#ifdef HAVE_NCURSES
-      command = screen_buffer_display_ext(stdscr, options, menu_fat32, &menu);
-#else
-      command = 0;
-#endif
+      boot_sectors.original.bootsector_status = status::OTHER_FAT;
     }
-    switch (command)
+  }
+  else
+  {
+    boot_sectors.original.bootsector_status = status::BAD;
+  }
+
+  boot_sectors.backup.bootsector.resize(3 * disk.sector_size);
+  if (std::cmp_not_equal(disk.pread(disk, boot_sectors.backup.bootsector.data(),
+                                    boot_sectors.backup.bootsector.size(),
+                                    partition.part_offset +
+                                        6 * disk.sector_size),
+                         boot_sectors.backup.bootsector.size()))
+  {
+    boot_sectors.backup.bootsector_status = status::CANNOT_READ;
+  }
+  if (test_FAT(disk,
+               std::start_lifetime_as<struct fat_boot_sector>(
+                   boot_sectors.backup.bootsector.data()
+               ),
+               partition, verbose, false) == 0)
+  {
+    if (partition.upart_type == UP_FAT32)
     {
-    case 0:
-      delete[] buffer_bs;
-      delete[] buffer_backup_bs;
-      return 0;
-    case 'O': /* O : copy original boot sector over backup boot */
-#ifdef HAVE_NCURSES
-      if (ask_confirmation("Copy original FAT32 boot sector over backup boot, "
-                           "confirm ? (Y/N)") != 0)
-      {
-        log_info("copy original boot sector over backup boot\n");
-        if ((unsigned)disk_car->pwrite(
-                disk_car, buffer_bs, 3 * disk_car->sector_size,
-                partition.part_offset + 6 * disk_car->sector_size
-            ) != 3 * disk_car->sector_size)
-        {
-          display_message(
-              "Write error: Can't overwrite FAT32 backup boot sector\n"
-          );
-        }
-        disk_car->sync(disk_car);
-      }
-#endif
-      break;
-    case 'B': /* B : copy backup boot sector over boot sector */
-      /* Reset information about backup boot sector */
-      partition.sb_offset = 0;
-#ifdef HAVE_NCURSES
-      if (ask_confirmation(
-              "Copy backup FAT32 boot sector over boot sector, confirm ? (Y/N)"
-          ) != 0)
-      {
-        log_info("copy backup boot sector over boot sector\n");
-        if ((unsigned)disk_car->pwrite(disk_car, buffer_backup_bs,
-                                       3 * disk_car->sector_size,
-                                       partition.part_offset) !=
-            3 * disk_car->sector_size)
-        {
-          display_message("Write error: Can't overwrite FAT32 boot sector\n");
-        }
-        disk_car->sync(disk_car);
-      }
-#endif
-      break;
-    case 'C':
-      repair_FAT_table(disk_car, partition, verbose, current_cmd);
-      break;
-    case 'D':
-      dump_fat32(disk_car, partition, buffer_bs, buffer_backup_bs, current_cmd);
-      break;
-    case 'L':
-      if (strchr(options, 'O') == nullptr && strchr(options, 'B') != nullptr)
-      {
-        io_redir_add_redir(disk_car, partition.part_offset,
-                           3 * disk_car.sector_size, 0, buffer_backup_bs);
-        dir_partition(disk_car, partition, 0, false);
-        io_redir_del_redir(disk_car, partition.part_offset);
-      }
-      else
-        dir_partition(disk_car, partition, 0, false);
-      break;
-    case 'R': /* R : rebuild boot sector */
-      rebuild_FAT_BS(disk_car, partition, verbose, dump_ind, expert,
-                     current_cmd);
-      break;
+      boot_sectors.backup.bootsector_status = status::OK;
     }
+    else
+    {
+      boot_sectors.backup.bootsector_status = status::OTHER_FAT;
+    }
+  }
+  else
+  {
+    boot_sectors.backup.bootsector_status = status::BAD;
+  }
+
+  if ((memcmp(boot_sectors.original.bootsector.data(),
+                boot_sectors.backup.bootsector.data(), 0x3E8) == 0) &&
+        memcmp(boot_sectors.original.bootsector.data() + 0x3F0,
+               boot_sectors.backup.bootsector.data() + 0x3F0,
+               0x600 - 0x3F0) == 0)
+  {
+    boot_sectors.are_identical = true;
+    boot_sectors.equal_sector.set();
+  }
+  else
+  {
+    if (boot_sectors.backup.bootsector_status == status::OK)
+      partition.sb_offset = 6 * disk.sector_size;
+
+    boot_sectors.equal_sector[0] =
+        memcmp(boot_sectors.original.bootsector.data(),
+               boot_sectors.backup.bootsector.data(), DEFAULT_SECTOR_SIZE) == 0;
+
+    boot_sectors.equal_sector[1] =
+        (memcmp(boot_sectors.original.bootsector.data() + disk.sector_size,
+                boot_sectors.backup.bootsector.data() + disk.sector_size,
+                0x1E8) == 0) &&
+        (memcmp(
+             boot_sectors.original.bootsector.data() + disk.sector_size + 0x1F0,
+             boot_sectors.backup.bootsector.data() + disk.sector_size + 0x1F0,
+             DEFAULT_SECTOR_SIZE - 0x1F0
+         ) == 0);
+
+    boot_sectors.equal_sector[2] =
+        memcmp(boot_sectors.original.bootsector.data() + 2 * disk.sector_size,
+               boot_sectors.backup.bootsector.data() + 2 * disk.sector_size,
+               DEFAULT_SECTOR_SIZE) == 0;
+  }
+
+  return boot_sectors;
+}
+
+[[nodiscard]] auto fat32_boot_sectors::raw_bootsector::
+    status_text() const noexcept -> std::string_view
+{
+  switch (bootsector_status)
+  {
+    using enum status;
+  case OK:
+    return "OK";
+  case BAD:
+    return "BAD";
+  case CANNOT_READ:
+    return "Can't read boot sector.";
+  case OTHER_FAT:
+    return "OK\n"
+           "Warning: valid FAT bootsector but not a FAT32 one!";
+  default:
+    std::unreachable();
   }
 }

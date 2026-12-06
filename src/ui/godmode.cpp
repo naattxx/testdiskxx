@@ -1454,8 +1454,8 @@ static auto use_backup(disk_t &disk_car, list_part_t &list_part,
       switch (part.upart_type)
       {
       case UP_FAT32:
-        fat32_boot_sector(disk_car, part, verbose, dump_ind, expert,
-                          current_cmd);
+        //fat32_boot_sector(disk_car, part, verbose, dump_ind, expert,
+        //                  current_cmd);
         break;
       case UP_NTFS:
         //ntfs_boot_sector(disk_car, part, verbose, expert, current_cmd);
