@@ -341,7 +341,7 @@ enum fat_method_t : uint8_t
   @ assigns \nothing;
   @*/
 static auto is_EOC(const unsigned int cluster, const upart_type_t upart_type)
-    -> int
+    -> bool
 {
   if (upart_type == UP_FAT12)
     return ((cluster & 0x0ff8u) == static_cast<unsigned>(FAT12_EOC));
