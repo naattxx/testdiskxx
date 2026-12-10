@@ -24,6 +24,7 @@
 #include "src/common.hpp"
 #include "src/dir_common.hpp"
 #include <expected>
+#include <span>
 
 /*@
   @ requires \valid_read(buffer + (0 .. size-1));
@@ -31,7 +32,7 @@
   @ requires \valid(dir_list);
   @ requires \separated(dir_list, buffer+(..));
   @*/
-auto dir_fat_aux(const unsigned char *buffer, const unsigned int size,
+auto dir_fat_aux(const std::span<unsigned char> buffer,
                  const unsigned int param, dir_list_t &dir_list) -> int;
 
 /*@

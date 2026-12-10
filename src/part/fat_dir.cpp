@@ -35,6 +35,8 @@
 #include <fstream>
 #include <ios>
 #include <memory>
+#include <span>
+#include <vector>
 #if __has_include(<sys/stat.h>)
 #include <sys/stat.h>
 #endif
@@ -98,11 +100,11 @@ static inline void fat16_towchar(wchar_t *dst, const uint8_t *src, size_t len)
   }
 }
 
-auto dir_fat_aux(const unsigned char *buffer, const unsigned int size,
+auto dir_fat_aux(const std::span<unsigned char> buffer,
                  const unsigned int param, dir_list_t &dir_list) -> int
 {
   const auto *dir_entry =
-      std::start_lifetime_as<struct msdos_dir_entry>(buffer);
+      std::start_lifetime_as<struct msdos_dir_entry>(buffer.data());
   std::array<wchar_t, 1000> unicode;
   unsigned char long_slots;
   unsigned int inode;
@@ -124,7 +126,7 @@ GetNew:
     while (true)
     {
       if (reinterpret_cast<const void *>(dir_entry) >=
-          reinterpret_cast<const void *>(buffer + size))
+          reinterpret_cast<const void *>(buffer.data() + buffer.size()))
         return 0;
       dir_slot = std::start_lifetime_as<struct msdos_dir_slot>(dir_entry);
       if (dir_entry->name[0] != DELETED_FLAG)
@@ -202,7 +204,7 @@ GetNew:
         }
         dir_entry++;
         if (reinterpret_cast<const void *>(dir_entry) >=
-            reinterpret_cast<const void *>(buffer + size))
+            reinterpret_cast<const void *>(buffer.data() + buffer.size()))
           return 0;
         if (slot == 0)
           break;
@@ -319,7 +321,7 @@ RecEnd:
   }
   dir_entry++;
   if (reinterpret_cast<const void *>(dir_entry) <
-          reinterpret_cast<const void *>(buffer + size - 1) &&
+          reinterpret_cast<const void *>(buffer.data() + buffer.size() - 1) &&
       dir_entry->name[0] != static_cast<int8_t>(0))
     goto GetNew;
 #endif
@@ -402,7 +404,7 @@ auto fat_dir_struct::get_dir(disk_t &disk_car, const partition_t &partition,
   {
     const unsigned int cluster_size =
         fat_header->sectors_per_cluster * fat_sector_size(fat_header);
-    auto *buffer_dir = new unsigned char[32 * NBR_ENTRIES_MAX] {};
+    std::array<unsigned char, 32 * NBR_ENTRIES_MAX> buffer_dir;
     unsigned int nbr_cluster;
     const unsigned int nbr_cluster_max = 32 * NBR_ENTRIES_MAX / cluster_size;
     int stop                           = 0;
@@ -435,7 +437,7 @@ auto fat_dir_struct::get_dir(disk_t &disk_car, const partition_t &partition,
 #endif
       }
       if (std::cmp_not_equal(disk_car.pread(disk_car,
-                                            buffer_dir + static_cast<uint64_t>(
+                                            buffer_dir.data() + static_cast<uint64_t>(
                                                              cluster_size
                                                          ) * nbr_cluster,
                                             cluster_size, start),
@@ -491,9 +493,8 @@ auto fat_dir_struct::get_dir(disk_t &disk_car, const partition_t &partition,
       }
     }
     if (nbr_cluster > 0)
-      dir_fat_aux(buffer_dir, cluster_size * nbr_cluster, param,
-                  dir_list);
-    delete[] buffer_dir;
+      dir_fat_aux(buffer_dir | std::views::take(cluster_size * nbr_cluster),
+                  param, dir_list);
     return 0;
   }
 }
@@ -517,15 +518,14 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
   {
     int res;
     uint64_t start;
-    unsigned char *buffer_dir;
-    buffer_dir = new unsigned char[root_size];
+    std::vector<unsigned char> buffer_dir(root_size);
     start      = partition.part_offset +
                  static_cast<uint64_t>((to_little_endian(fat_header->reserved) +
                                         fat_header->fats *
                                             to_little_endian(fat_header->fat_length)) *
                                        disk_car.sector_size);
     if (std::cmp_not_equal(
-            disk_car.pread(disk_car, buffer_dir, root_size, start), root_size
+            disk_car.pread(disk_car, buffer_dir.data(), root_size, start), root_size
         ))
     {
 #ifndef DISABLED_FOR_FRAMAC
@@ -533,8 +533,7 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
 #endif
       /* Don't return yet, it may have been a partial read */
     }
-    res = dir_fat_aux(buffer_dir, root_size, dir_data.param, dir_list);
-    delete[] buffer_dir;
+    res = dir_fat_aux(buffer_dir, dir_data.param, dir_list);
     return res;
   }
 }

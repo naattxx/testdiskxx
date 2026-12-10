@@ -441,7 +441,7 @@ static auto fat32_find_root_cluster(
             dir_list_t dir_list;
             log_info("First-level directory found at cluster {}\n",
                      root_cluster);
-            dir_fat_aux(buffer.data(), cluster_size, 0, dir_list);
+            dir_fat_aux(buffer, 0, dir_list);
             if (verbose > 0)
             {
               dir_aff_log(std::nullopt, dir_list);
@@ -583,7 +583,7 @@ static auto fat32_find_root_cluster(
 
             {
               dir_list_t dir_list;
-              dir_fat_aux(buffer.data(), cluster_size, 0, dir_list);
+              dir_fat_aux(buffer, 0, dir_list);
               if (is_root_cluster_candidat(dir_list))
               {
                 int test_date = 1;
@@ -941,7 +941,6 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
                                  const upart_type_t upart_type,
                                  const unsigned int fats) -> int
 {
-  unsigned char *buffer_dir;
   unsigned int root_dir_size;
   dir_list_t dir_list;
   if (root_size_max == 0)
@@ -950,8 +949,8 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
   }
   root_dir_size = (root_size_max * 32 + disk_car.sector_size - 1) /
                   disk_car.sector_size * disk_car.sector_size;
-  buffer_dir    = new unsigned char[root_dir_size];
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer_dir, root_dir_size,
+  std::vector<unsigned char> buffer_dir(root_dir_size);
+  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer_dir.data(), root_dir_size,
                                         partition.part_offset +
                                             static_cast<uint64_t>(
                                                 reserved + fats * fat_length
@@ -959,10 +958,9 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
                          root_dir_size))
   {
     log_error("FAT 1x can't read root directory\n");
-    delete[] buffer_dir;
     return 0;
   }
-  dir_fat_aux(buffer_dir, root_dir_size,
+  dir_fat_aux(buffer_dir,
               (partition.upart_type == UP_FAT12 ? FLAG_LIST::MASK12
                                                 : FLAG_LIST::MASK16),
               dir_list);
@@ -1000,7 +998,7 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
             // {}\n",dir_entries,sectors_per_cluster);
         }
         if (std::cmp_equal(
-                disk_car.pread(disk_car, buffer_dir, disk_car.sector_size,
+                disk_car.pread(disk_car, buffer_dir.data(), disk_car.sector_size,
                                partition.part_offset +
                                    (start_data +
                                     static_cast<uint64_t>(new_inode - 2) *
@@ -1008,11 +1006,11 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
                                        disk_car.sector_size),
                 disk_car.sector_size
             ) &&
-            (buffer_dir[0] == '.' && is_fat_directory(buffer_dir)))
+            (buffer_dir[0] == '.' && is_fat_directory(buffer_dir.data())))
 
         {
           const unsigned long int cluster = fat_get_cluster_from_entry(
-              std::start_lifetime_as<struct msdos_dir_entry>(&buffer_dir[0])
+              std::start_lifetime_as<struct msdos_dir_entry>(buffer_dir.data())
           );
           const unsigned long int cluster_prev = fat_get_cluster_from_entry(
               std::start_lifetime_as<struct msdos_dir_entry>(
@@ -1026,7 +1024,6 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
           }
           if (cluster_prev == 0 && cluster == new_inode)
           {
-            delete[] buffer_dir;
             return ((dir_entries + (disk_car.sector_size / 32) - 1) /
                     (disk_car.sector_size / 32)) *
                    (disk_car.sector_size / 32);
@@ -1036,7 +1033,6 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
     }
   }
   log_warning("No directory found\n");
-  delete[] buffer_dir;
   return root_size_max;
 }
 
