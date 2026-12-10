@@ -564,7 +564,7 @@ auto fat_dir_struct::copy_file(disk_t &disk_car, const partition_t &partition,
 #ifndef DISABLED_FOR_FRAMAC
     log_critical("Can't create file {}: ", new_file);
 #endif
-    delete new_file;
+    delete[] new_file;
     delete[] buffer_file;
     return CP_CREATE_FAILED;
   }
@@ -611,7 +611,7 @@ auto fat_dir_struct::copy_file(disk_t &disk_car, const partition_t &partition,
       log_error("fat_copy: failed to write data {}", e.what());
 #endif
       set_date(new_file, file.td_atime, file.td_mtime);
-      delete new_file;
+      delete[] new_file;
       delete[] buffer_file;
       return CP_NOSPACE;
     }
@@ -642,7 +642,7 @@ auto fat_dir_struct::copy_file(disk_t &disk_car, const partition_t &partition,
     }
   }
   set_date(new_file, file.td_atime, file.td_mtime);
-  delete new_file;
+  delete[] new_file;
   delete[] buffer_file;
   return CP_OK;
 }
