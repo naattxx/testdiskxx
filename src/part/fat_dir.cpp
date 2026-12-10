@@ -36,6 +36,7 @@
 #include <ios>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 #if __has_include(<sys/stat.h>)
 #include <sys/stat.h>
@@ -82,37 +83,20 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
                           const struct fat_boot_sector *fat_header,
                           dir_list_t &dir_list) -> int;
 
-/*@
-  @ requires len > 0;
-  @ requires \valid_read(src + (0 .. 2*len-1));
-  @ requires \valid((char *)dst + (0 .. 2*len-1));
-  @*/
-static inline void fat16_towchar(wchar_t *dst, const uint8_t *src, size_t len)
-{
-  /*@
-    @ loop assigns len, *dst, dst, src;
-    @ loop variant len;
-    @*/
-  while (len--)
-  {
-    *dst++ = src[0] | (static_cast<unsigned>(src[1]) << 8u);
-    src += 2;
-  }
-}
-
 auto dir_fat_aux(const std::span<unsigned char> buffer,
                  const unsigned int param, dir_list_t &dir_list) -> int
 {
   const auto *dir_entry =
       std::start_lifetime_as<struct msdos_dir_entry>(buffer.data());
-  std::array<wchar_t, 1000> unicode;
+  std::wstring unicode;
+  unicode.reserve(1000);
   unsigned char long_slots;
   unsigned int inode;
 #ifndef DISABLED_FOR_FRAMAC
 GetNew:
   file_status status{};
   long_slots = 0;
-  unicode[0] = 0;
+  unicode.resize(0);
   if (dir_entry->attr == ATTR_EXT && dir_entry->name[0] == DELETED_FLAG &&
       (param & FLAG_LIST::DELETED) == FLAG_LIST::DELETED)
   {
@@ -146,15 +130,9 @@ GetNew:
     }
     {
       dir_slot = std::start_lifetime_as<struct msdos_dir_slot>(initial_dir_entry);
-      unicode[long_slots * 13] = 0;
-      for (unsigned char slot = long_slots; slot != 0;)
+      for (const auto i : std::views::indices(long_slots) | std::views::reverse)
       {
-        slot--;
-        const int offset = slot * 13;
-        fat16_towchar(unicode.data() + offset, dir_slot->name0_4, 5);
-        fat16_towchar(unicode.data() + offset + 5, dir_slot->name5_10, 6);
-        fat16_towchar(unicode.data() + offset + 11, dir_slot->name11_12, 2);
-        dir_slot++;
+        unicode += (dir_slot + i)->wname();
       }
     }
     /* The first char of the short filename has been overwritten,
@@ -188,20 +166,11 @@ GetNew:
       long_slots     = slots;
       alias_checksum = dir_slot->alias_checksum;
 
-      unsigned char slot = slots;
-      while (true)
+      for (auto insert_offset = unicode.size();
+           const auto slot : std::views::indices(slots) | std::views::reverse)
       {
-        slot--;
-        int offset = slot * 13;
+        unicode.insert_range(unicode.begin() + insert_offset, dir_slot->wname());
 
-        fat16_towchar(unicode.data() + offset, dir_slot->name0_4, 5);
-        fat16_towchar(unicode.data() + offset + 5, dir_slot->name5_10, 6);
-        fat16_towchar(unicode.data() + offset + 11, dir_slot->name11_12, 2);
-
-        if ((dir_slot->id & 0x40u) != 0)
-        {
-          unicode[offset + 13] = 0;
-        }
         dir_entry++;
         if (reinterpret_cast<const void *>(dir_entry) >=
             reinterpret_cast<const void *>(buffer.data() + buffer.size()))
@@ -214,9 +183,8 @@ GetNew:
           long_slots = 0;
           goto RecEnd; /* XXX */
         }
-        if ((dir_slot->id & ~0x40u) != slot)
-          goto ParseLong;
-        if (dir_slot->alias_checksum != alias_checksum)
+        if ((dir_slot->id & ~0x40u) != slot ||
+            dir_slot->alias_checksum != alias_checksum)
           goto ParseLong;
       }
     }
@@ -248,17 +216,12 @@ RecEnd:
   { /* short name 8.3 */
     const auto not_space = [](uint8_t c) -> bool { return c != ' '; };
 
-    auto res = std::ranges::copy(dir_entry->name | std::views::take_while(not_space),
-                                 unicode.begin());
+    unicode.assign_range(dir_entry->name | std::views::take_while(not_space));
     if (dir_entry->ext[0] != ' ')
     {
-      res = std::ranges::copy(
-          std::views::concat(std::views::single('.'),
-                             dir_entry->ext | std::views::take_while(not_space)),
-          res.out
-      );
+      unicode.append_range(std::views::concat(std::views::single('.'),
+                         dir_entry->ext | std::views::take_while(not_space)));
     }
-    *res.out = L'\0';
 
     if (unicode[0] == DELETED_FLAG &&
         (param & FLAG_LIST::DELETED) == FLAG_LIST::DELETED && inode != 0 &&
@@ -285,24 +248,21 @@ RecEnd:
       if (std::wctomb(nullptr, 0) < 0)
         is_utf8 = false;
       file_info_t new_file;
-      new_file.name.reserve(DIR_NAME_LEN);
-      for (unsigned int i = 0, o = 0; o < DIR_NAME_LEN - 2 && unicode[i] != 0; i++)
+      new_file.name.reserve(unicode.size());
+      for (auto ch : unicode)
       {
-        if (is_utf8 && unicode[i] > 0x7f)
+        if (is_utf8 && ch > 0x7f)
         {
-          const int sizec = std::wctob(unicode[i]);
+          const int sizec = std::wctob(ch);
           if (sizec <= 0)
           {
-            new_file.name += unicode[i];
+            new_file.name += ch;
             is_utf8 = false;
           }
-          else
-            o += sizec;
         }
         else
-          new_file.name += unicode[i];
+          new_file.name += ch;
       }
-      new_file.name += '\0';
       new_file.st_ino  = inode;
       new_file.st_mode =
           MSDOS_MKMODE(dir_entry->attr,

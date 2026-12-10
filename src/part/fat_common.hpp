@@ -22,6 +22,7 @@
 #ifndef _FAT_COMMON_H
 #define _FAT_COMMON_H
 #include <cstdint>
+#include <string>
 
 #define FAT1X_PART_NAME 0x2B
 #define FAT32_PART_NAME 0x47
@@ -134,6 +135,8 @@ struct msdos_dir_slot
   uint8_t name5_10[12];   /* 0E 6 more characters in name */
   uint16_t start;         /* 1A starting cluster number, 0 in long slots */
   uint8_t name11_12[4];   /* 1C last 2 characters in name */
+  [[nodiscard]]
+  auto wname() const -> std::wstring;
 };
 
 /*@

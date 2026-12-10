@@ -22,6 +22,8 @@
 #include <config.h>
 
 #include <cstring>
+#include <ranges>
+#include <string>
 #include "fat_common.hpp"
 #include "src/common.hpp"
 
@@ -79,4 +81,18 @@ auto is_fat_directory(const unsigned char *buffer) -> bool
           buffer[0xB] != ATTR_EXT && (buffer[0xB] & ATTR_DIR) != 0 &&
           buffer[1 * 0x20 + 0xB] != ATTR_EXT &&
           (buffer[1 * 0x20 + 0xB] & ATTR_DIR) != 0);
+}
+
+[[nodiscard]]
+auto msdos_dir_slot::wname() const -> std::wstring
+{
+  constexpr auto merge = [](auto bytes) -> wchar_t {
+    return bytes[0] | (static_cast<unsigned>(bytes[1]) << 8u);
+  };
+  constexpr auto not_end = [](wchar_t c) -> bool { return c != L'\0'; };
+  return {std::from_range,
+          std::views::concat(name0_4, name5_10, name11_12) |
+              std::views::chunk(2) |
+              std::views::transform(merge) |
+              std::views::take_while(not_end)};
 }
