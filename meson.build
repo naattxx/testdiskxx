@@ -225,10 +225,11 @@ conf_data.set(
 )
 
 spdlog_dep = dependency(
-  'spdlog',
+  '',
   version: '1.17.0',
   fallback: ['spdlog', 'spdlog_dep'],
   required: true,
+  default_options: ['std_format=enabled'],
 )
 ftxui_component_dep = dependency(
   'ftxui-component',
