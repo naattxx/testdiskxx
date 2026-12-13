@@ -188,7 +188,7 @@ extern constexpr auto gpt_sys_types{
       ),
 };
 
-arch_fnct_t arch_gpt = {
+extern const arch_fnct_t arch_gpt = {
     .part_name              = "EFI GPT",
     .part_name_option       = "partition_gpt",
     .msg_part_type          = "                P=Primary  D=Deleted",

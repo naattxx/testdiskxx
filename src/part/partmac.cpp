@@ -144,7 +144,7 @@ static constexpr auto mac_sys_types{
      ),
 };
 
-arch_fnct_t arch_mac = {
+extern const arch_fnct_t arch_mac = {
     .part_name              = "Mac",
     .part_name_option       = "partition_mac",
     .msg_part_type          = "                P=Primary  D=Deleted",

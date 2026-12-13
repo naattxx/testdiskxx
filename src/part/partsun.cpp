@@ -155,7 +155,7 @@ static constexpr auto sun_sys_types{
      ),
 };
 
-arch_fnct_t arch_sun = {
+extern const arch_fnct_t arch_sun = {
     .part_name              = "Sun",
     .part_name_option       = "partition_sun",
     .msg_part_type          = "                P=Primary  D=Deleted",

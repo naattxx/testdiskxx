@@ -133,7 +133,7 @@ static constexpr auto xbox_sys_types{
      ),
 };
 
-arch_fnct_t arch_xbox = {
+extern const arch_fnct_t arch_xbox = {
     .part_name              = "XBox",
     .part_name_option       = "partition_xbox",
     .msg_part_type          = "                P=Primary  D=Deleted",

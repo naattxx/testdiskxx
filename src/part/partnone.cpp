@@ -216,7 +216,7 @@ static constexpr auto none_sys_types{
      ),
 };
 
-arch_fnct_t arch_none = {
+extern const arch_fnct_t arch_none = {
     .part_name              = "None",
     .part_name_option       = "partition_none",
     .msg_part_type          = nullptr,

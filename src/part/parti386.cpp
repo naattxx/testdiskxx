@@ -409,7 +409,7 @@ static constexpr auto i386_sys_types{
      ),
 };
 
-arch_fnct_t arch_i386 = {
+extern const arch_fnct_t arch_i386 = {
     .part_name        = "Intel",
     .part_name_option = "partition_i386",
     .msg_part_type =

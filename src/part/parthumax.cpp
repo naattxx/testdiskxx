@@ -126,7 +126,7 @@ struct [[gnu::gcc_struct, gnu::packed]] humaxlabel
   uint16_t magic;
 };
 
-arch_fnct_t arch_humax = {
+extern const arch_fnct_t arch_humax = {
     .part_name              = "Humax",
     .part_name_option       = "partition_humax",
     .msg_part_type          = "                P=Primary  D=Deleted",
