@@ -210,7 +210,7 @@ static void adv_menu_image_selected(disk_t &disk, const partition_t &partition)
   }
 }
 
-static auto adv_menu_boot_selected(disk_t &disk, partition_t &partition,
+static auto adv_menu_boot_selected(const Component &root, disk_t &disk, partition_t &partition,
                                    const int verbose, const bool dump,
                                    const bool expert)
     -> bool
@@ -220,12 +220,13 @@ static auto adv_menu_boot_selected(disk_t &disk, partition_t &partition,
       fat32_boot_sector_menu(disk, partition, verbose, dump, expert);
       return true;
   }
-  // if (is_part_fat12(partition) || is_part_fat16(partition))
-  // {
-  //   fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,
-  //                     current_cmd);
-  //   return true;
-  // }
+  if (is_part_fat12(partition) || is_part_fat16(partition))
+  {
+    // fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,
+    //                   current_cmd);
+    not_implemented_warning(root, "fat1x_boot_sector");
+    return true;
+  }
   if (is_part_ntfs(partition))
   {
     if (partition.upart_type == UP_EXFAT)
@@ -239,12 +240,13 @@ static auto adv_menu_boot_selected(disk_t &disk, partition_t &partition,
     fat32_boot_sector_menu(disk, partition, verbose, dump, expert);
     return true;
   }
-  // if (partition.upart_type == UP_FAT12 || partition.upart_type == UP_FAT16)
-  // {
-  //   fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,
-  //                     current_cmd);
-  //   return true;
-  // }
+  if (partition.upart_type == UP_FAT12 || partition.upart_type == UP_FAT16)
+  {
+    // fat1x_boot_sector(disk, partition, verbose, dump_ind, expert,
+    //                   current_cmd);
+    not_implemented_warning(root, "fat1x_boot_sector");
+    return true;
+  }
   if (partition.upart_type == UP_NTFS)
   {
     ntfs_boot_sector_menu(disk, partition, verbose, expert);
@@ -270,6 +272,7 @@ static void adv_menu_superblock_selected(const Component &root, disk_t &disk,
   if (is_hfs(partition) || is_hfsp(partition))
   {
     // HFS_HFSP_boot_sector(disk, partition, verbose, current_cmd);
+    not_implemented_warning(root, "HFS_HFSP_boot_sector");
   }
 }
 
@@ -371,7 +374,7 @@ void interface_adv(disk_t &disk, const int verbose, const bool dump,
       Maybe(Button("[  Boot  ]",
                    [&] -> void {
                      bool success =
-                         adv_menu_boot_selected(disk, list_part[selected_part],
+                         adv_menu_boot_selected(root, disk, list_part[selected_part],
                                                 verbose, dump, expert);
                      if (!success)
                        display_message(root, "partition not detected (or yet to be implemented)");

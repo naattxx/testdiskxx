@@ -226,16 +226,19 @@ void ntfs_undelete_menu(disk_t &disk, const partition_t &partition,
         if (event == Event::f)
         {
           // TODO:
+          not_implemented_warning(root, "[f]ilter");
           return true;
         }
         if (event == Event::r)
         {
           // TODO:
+          not_implemented_warning(root, "[r]everse");
           return true;
         }
         if (event == Event::s)
         {
           // TODO:
+          not_implemented_warning(root, "[s]ize");
           return true;
         }
         return false;

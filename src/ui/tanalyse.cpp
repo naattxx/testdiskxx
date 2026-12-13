@@ -59,6 +59,7 @@ auto interface_analyse(disk_t &disk, const int verbose, const bool dump,
           [&] -> void {
             //TODO:
             //interface_recovery(disk, list_part.get(), verbose, dump, align, false, expert);
+            not_implemented_warning(root, "interface_recovery");
           }, buttonOptions
       ),
       Button(

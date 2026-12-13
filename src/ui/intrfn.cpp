@@ -10,6 +10,7 @@
 #include <cstring>
 #include <format>
 #include <ftxui/dom/table.hpp>
+#include <ftxui/screen/color.hpp>
 #include <string>
 #include <string_view>
 
@@ -153,6 +154,36 @@ void display_message(const Component &root, std::string_view msg)
            }) |
            size(WIDTH, ftxui::LESS_THAN, Terminal::Size().dimx * 0.75f) |
            borderHeavy | center;
+  });
+
+  bool show_modal = true;
+  screen.Loop(root | Modal(dialog, &show_modal));
+}
+
+void not_implemented_warning(const Component &root, std::string_view name)
+{
+  auto screen = App::Fullscreen();
+
+  auto abortButton =
+      Button("Abort", screen.ExitLoopClosure(), ButtonOption::Ascii()) |
+      CatchEvent([&](const Event &e) -> bool {
+        if (e == Event::q)
+        {
+          screen.Exit();
+          return true;
+        }
+        return false;
+      });
+
+  auto dialog = Renderer(abortButton, [&] -> Element {
+    return vbox({
+               paragraph(std::format("{} is not (yet) implemented", name)) |
+                   color(Color::Yellow),
+               separator(),
+               abortButton->Render(),
+           }) |
+           size(WIDTH, ftxui::LESS_THAN, Terminal::Size().dimx * 0.75f) |
+           borderDashed | center;
   });
 
   bool show_modal = true;
