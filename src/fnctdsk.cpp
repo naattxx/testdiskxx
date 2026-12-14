@@ -20,6 +20,7 @@
 
  */
 
+#include <algorithm>
 #include <config.h>
 #include <format>
 #include <iostream>
@@ -132,42 +133,40 @@ void insert_new_disk(list_disk_t &list_disk, disk_t &disk)
     insert_new_disk_aux(list_disk, disk, nullptr);
 }
 
-auto insert_new_partition(list_part_t &list_part, partition_t &new_partition, const bool force_insert) -> bool
+// @returns part already exist
+auto insert_new_partition(list_part_t &list_part, partition_t &new_partition,
+                          const bool force_insert) -> bool
 {
-    /*@
-      @ loop invariant valid_list_part(list_part);
-      @ loop invariant valid_partition(part);
-      @*/
-    for (auto next_part = list_part.begin(); ; ++next_part)
-    { /* prev new next */
-        /*@ assert partition != \null || valid_partition(partition); */
-        if (next_part == list_part.end() || (new_partition.part_offset < next_part->part_offset) ||
-            (new_partition.part_offset == next_part->part_offset &&
-             ((new_partition.part_size < next_part->part_size) ||
-              (new_partition.part_size == next_part->part_size &&
-               (force_insert || new_partition.sb_offset < next_part->sb_offset)))))
-        {
-            if (force_insert && next_part != list_part.end() && (next_part->part_offset == new_partition.part_offset) &&
-                (next_part->part_size == new_partition.part_size) && (next_part->part_type_i386 == new_partition.part_type_i386) &&
-                (next_part->part_type_mac == new_partition.part_type_mac) &&
-                (next_part->part_type_sun == new_partition.part_type_sun) &&
-                (next_part->part_type_xbox == new_partition.part_type_xbox) &&
-                (next_part->upart_type == new_partition.upart_type || new_partition.upart_type == UP_UNK))
-            { /*CGR 2004/05/31*/
-                if (next_part->status == STATUS_DELETED)
-                {
-                    next_part->status = new_partition.status;
-                }
-                /*@ assert valid_list_part(list_part); */
-                return true;
-            }
-            { /* prev new_element next */
-                list_part.insert(next_part, new_partition);
-                return false;
-            }
-        }
+  auto next_part =
+      std::ranges::find_if(list_part, [&](const partition_t &part) -> bool {
+        return (new_partition.part_offset < part.part_offset) ||
+               (new_partition.part_offset == part.part_offset &&
+                ((new_partition.part_size < part.part_size) ||
+                 (new_partition.part_size == part.part_size &&
+                  (force_insert || new_partition.sb_offset < part.sb_offset))));
+      });
+
+  if (force_insert && next_part != list_part.end() &&
+      (next_part->part_offset == new_partition.part_offset) &&
+      (next_part->part_size == new_partition.part_size) &&
+      (next_part->part_type_i386 == new_partition.part_type_i386) &&
+      (next_part->part_type_mac == new_partition.part_type_mac) &&
+      (next_part->part_type_sun == new_partition.part_type_sun) &&
+      (next_part->part_type_xbox == new_partition.part_type_xbox) &&
+      (next_part->upart_type == new_partition.upart_type ||
+       new_partition.upart_type == UP_UNK))
+  { /*CGR 2004/05/31*/
+    if (next_part->status == STATUS_DELETED)
+    {
+      next_part->status = new_partition.status;
     }
-    return false;
+    /*@ assert valid_list_part(list_part); */
+    return true;
+  }
+  // inserts before next_part
+  list_part.insert(next_part, new_partition);
+
+  return false;
 }
 
 auto delete_list_disk(list_disk_t& list_disk) -> int
