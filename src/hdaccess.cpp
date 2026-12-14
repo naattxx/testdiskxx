@@ -21,8 +21,9 @@
  */
 #include <array>
 #include <config.h>
+#include <filesystem>
+#include <format>
 #include <fstream>
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -114,8 +115,6 @@
 #if __has_include(<fnctl.h>)
 #include <fnctl.h>
 #endif
-#include <cctype>  /* isspace */
-#include <cstdlib> /* free, atexit, posix_memalign */
 
 #if defined(__CYGWIN__) || defined(__MINGW32__) || defined (_WIN32)
 #include "hdwin32.hpp"
@@ -996,9 +995,10 @@ static auto read_device_sysfs_file(char *buf, disk_t &disk_car, const char *file
 {
     std::ifstream f;
 #ifndef DISABLED_FOR_FRAMAC
-    char name_buf[128];
-    snprintf(name_buf, 127, "/sys/block/%s/device/%s", basename(disk_car.device.data()), file);
-    f.open(name_buf);
+    const std::string path =
+        std::format("/sys/block/{}/device/{}",
+                    std::filesystem::path(disk_car.device).filename(), file);
+    f.open(path);
 #else
     f.open("/sys/block/hda/device/vendor");
 #endif
@@ -1072,11 +1072,11 @@ static auto scsi_query_product_info(const int sg_fd, char **vendor, char **produ
     /* Prepare INQUIRY command */
     io_hdr.interface_id = 'S';
     io_hdr.cmd_len = sizeof(inqCmdBlk);
-    /* io_hdr.iovec_count = 0; */ /* memset takes care of this */
+    /* io_hdr.iovec_count = 0; */ // Value-initialization takes care of this
     io_hdr.mx_sb_len = sizeof(sense_buffer);
     io_hdr.dxfer_direction = SG_DXFER_FROM_DEV;
     io_hdr.dxfer_len = INQ_REPLY_LEN;
-    io_hdr.dxferp = reinterpret_cast<unsigned char *>(&inqBuff);
+    io_hdr.dxferp = &inqBuff;
     io_hdr.cmdp = inqCmdBlk;
     io_hdr.sbp = sense_buffer;
     io_hdr.timeout = 20000; /* 20000 millisecs == 20 seconds */
@@ -1191,8 +1191,7 @@ static void disk_get_model(const int hd_h, disk_t &dev, [[maybe_unused]] const u
         scsi_query_product_info(hd_h, &vendor, &product, dev.fw_rev);
         if (vendor && product)
         {
-            dev.model.reserve(8 + 16 + 2);
-            sprintf(dev.model.data(), "%.8s %.16s", vendor, product);
+            dev.model = std::format("{} {}", vendor, product);
         }
         delete vendor;
         delete product;
@@ -1205,14 +1204,13 @@ static void disk_get_model(const int hd_h, disk_t &dev, [[maybe_unused]] const u
         /* Use modern /sys interface for SCSI device */
         char vendor[256] {};
         char product[256] {};
-        if ((read_device_sysfs_file(&vendor[0], dev, "vendor") == 0) &&
-            (read_device_sysfs_file(&product[0], dev, "model") == 0))
+        if ((read_device_sysfs_file(vendor, dev, "vendor") == 0) &&
+            (read_device_sysfs_file(product, dev, "model") == 0))
 
         /*@ assert valid_string(&vendor[0]); */
         {
           /*@ assert valid_string(&product[0]); */
-          dev.model.reserve(8 + 16 + 2);
-          sprintf(dev.model.data(), "%.8s %.16s", vendor, product);
+          dev.model = std::format("{} {}", vendor, product);
         }
     }
 #endif
