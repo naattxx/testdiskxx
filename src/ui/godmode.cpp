@@ -20,6 +20,7 @@
 
  */
 #include <algorithm>
+#include <array>
 #include <config.h>
 
 #include "ftxui/component/app.hpp"
@@ -42,16 +43,15 @@
 #include "src/part/ntfs_struct.hpp"
 #include "src/part/partgpt.hpp"
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <iterator>
-#include <list>
+#include <memory>
 #include <optional>
 // #include "src/part/partmacn.hpp"
 #include "src/part/thfs.hpp"
 #include "src/part/tntfs.hpp"
 #include "tpartwr.hpp"
 #include <cassert>
+#include <ranges>
 #include <string>
 #include <tuple>
 
@@ -72,28 +72,33 @@ extern const arch_fnct_t arch_xbox;
 #endif
 
 /* Optimization */
-static inline void offset2CHS_inline(const disk_t &disk_car,
-                                     const uint64_t offset, CHS_t *CHS)
+[[nodiscard]]
+static constexpr auto offset2CHS_inline(const disk_t &disk_car,
+                                     const uint64_t offset) -> CHS_t
 {
+  CHS_t CHS;
   uint64_t pos = offset / disk_car.sector_size;
-  CHS->sector  = (pos % disk_car.geom.sectors_per_head) + 1;
+  CHS.sector  = (pos % disk_car.geom.sectors_per_head) + 1;
   pos /= disk_car.geom.sectors_per_head;
-  CHS->head     = pos % disk_car.geom.heads_per_cylinder;
-  CHS->cylinder = pos / disk_car.geom.heads_per_cylinder;
+  CHS.head     = pos % disk_car.geom.heads_per_cylinder;
+  CHS.cylinder = pos / disk_car.geom.heads_per_cylinder;
+  return CHS;
 }
 
-static inline auto CHS2offset_inline(const disk_t &disk_car, const CHS_t *CHS)
+[[nodiscard]]
+static constexpr auto CHS2offset_inline(const disk_t &disk_car, const CHS_t &CHS)
     -> uint64_t
 {
-  return (((uint64_t)CHS->cylinder * disk_car.geom.heads_per_cylinder +
-           CHS->head) *
+  return ((static_cast<uint64_t>(CHS.cylinder) *
+               disk_car.geom.heads_per_cylinder +
+           CHS.head) *
               disk_car.geom.sectors_per_head +
-          CHS->sector - 1) *
+          CHS.sector - 1) *
          disk_car.sector_size;
 }
 /* Optimization end */
 
-static auto get_location_boundary(const disk_t &disk) -> unsigned int
+static constexpr auto get_location_boundary(const disk_t &disk) -> unsigned int
 {
   if (disk.arch == &arch_mac)
     return 4096;
@@ -209,7 +214,7 @@ static int interface_part_bad_ncurses(disk_t *disk_car, list_part_t &list_part)
   wprintw(stdscr, "%s", disk_car.description(disk_car));
   wmove(stdscr, 6, 0);
   {
-    const std::string disk_size_str = size_to_unit(disk_car.disk_size);
+    const std::string disk_size_str       = size_to_unit(disk_car.disk_size);
     const std::string disk_size_found_str = size_to_unit(disk_size);
     wprintw(stdscr, "The hard disk (%s) seems too small! (< %s)",
             disk_size_str.c_str(), disk_size_found_str.c_str());
@@ -342,7 +347,7 @@ static auto interface_part_bad_log(disk_t &disk_car, list_part_t &list_part)
       disk_size = std::max(disk_size, part.part_offset + part.part_size - 1);
     }
   }
-  log_warning("{}", disk_car.description(disk_car));
+  log_warning(disk_car.description(disk_car));
   log_warning(
       "Check the hard disk size: HD jumper settings, BIOS detection..."
   );
@@ -356,10 +361,10 @@ static auto interface_part_bad_log(disk_t &disk_car, list_part_t &list_part)
   }
 #endif
   {
-    const std::string disk_size_str = size_to_unit(disk_car.disk_size);
+    const std::string disk_size_str       = size_to_unit(disk_car.disk_size);
     const std::string disk_size_found_str = size_to_unit(disk_size);
-    log_warning("The hard disk ({}) seems too small! (< {})\n",
-                disk_size_str, disk_size_found_str);
+    log_warning("The hard disk ({}) seems too small! (< {})\n", disk_size_str,
+                disk_size_found_str);
   }
   if (list_part.size() == 1)
   {
@@ -475,11 +480,11 @@ static void search_add_hints(const disk_t &disk, uint64_t *try_offset,
       start.cylinder = disk.geom.cylinders - 1;
       start.head     = disk.geom.heads_per_cylinder - 1;
       start.sector   = disk.geom.sectors_per_head;
-      hint_insert(try_offset, CHS2offset_inline(disk, &start), try_offset_nbr);
+      hint_insert(try_offset, CHS2offset_inline(disk, start), try_offset_nbr);
       if (disk.geom.cylinders > 2)
       {
         start.cylinder--;
-        hint_insert(try_offset, CHS2offset_inline(disk, &start),
+        hint_insert(try_offset, CHS2offset_inline(disk, start),
                     try_offset_nbr);
       }
     }
@@ -492,9 +497,10 @@ static void search_add_hints(const disk_t &disk, uint64_t *try_offset,
   else if (disk.arch == &arch_gpt)
   {
     /* Hint for NTFS backup */
-    const unsigned int gpt_entries_size = 128 * sizeof(struct gpt_ent);
-    const uint64_t hdr_lba_end =
-        to_little_endian((disk.disk_size - 1 - gpt_entries_size) / disk.sector_size - 1);
+    constexpr unsigned int gpt_entries_size = 128 * sizeof(struct gpt_ent);
+    const uint64_t hdr_lba_end          = to_little_endian(
+        (disk.disk_size - 1 - gpt_entries_size) / disk.sector_size - 1
+    );
     const uint64_t ntfs_backup_offset =
         (hdr_lba_end - 1) * disk.sector_size / (2048 * 512) * (2048 * 512) -
         disk.sector_size;
@@ -557,25 +563,26 @@ static void search_NTFS_from_backup(disk_t &disk_car, list_part_t &list_part,
                                     const uint64_t min_location,
                                     const uint64_t search_location_max)
 {
-  auto *buffer_disk = new unsigned char[16 * DEFAULT_SECTOR_SIZE];
+  std::array<unsigned char, 16 * DEFAULT_SECTOR_SIZE> buffer_disk;
   partition_t partition(disk_car.arch);
   for (const auto &part : list_part)
   {
     if (part.upart_type == UP_NTFS && part.sb_offset != 0)
     {
-      unsigned int i;
-      for (i = 32; i > 0; i--)
+      for (unsigned i = 32; i > 0; i--)
       {
         const uint64_t tmp = static_cast<uint64_t>(i) * disk_car.sector_size;
         if (part.part_offset > tmp)
         {
           partition.reset(disk_car.arch);
-          partition.part_size   = (uint64_t)0;
+          partition.part_size   = 0;
           partition.part_offset = part.part_offset - tmp;
-          if (disk_car.pread(disk_car, buffer_disk, DEFAULT_SECTOR_SIZE,
+          if (disk_car.pread(disk_car, buffer_disk.data(), DEFAULT_SECTOR_SIZE,
                              partition.part_offset) == DEFAULT_SECTOR_SIZE &&
               recover_NTFS(disk_car,
-                           (const struct ntfs_boot_sector *)buffer_disk,
+                           std::start_lifetime_as<struct ntfs_boot_sector>(
+                               buffer_disk.data()
+                           ),
                            partition, verbose, dump_ind, 0) == 0)
           {
             partition.status = STATUS_DELETED;
@@ -586,31 +593,31 @@ static void search_NTFS_from_backup(disk_t &disk_car, list_part_t &list_part,
                     search_location_max)
             {
               partition_t new_partition = partition;
-              std::ignore = insert_new_partition(list_part, new_partition, false);
+              std::ignore =
+                  insert_new_partition(list_part, new_partition, false);
             }
           }
         }
       }
     }
   }
-  delete[] buffer_disk;
 }
 
-enum indstop_t : uint8_t
+enum class indstop_t : uint8_t
 {
-  INDSTOP_CONTINUE = 0,
-  INDSTOP_STOP     = 1,
-  INDSTOP_SKIP     = 2,
-  INDSTOP_QUIT     = 3,
-  INDSTOP_PLUS     = 4,
+  CONTINUE = 0,
+  STOP     = 1,
+  SKIP     = 2,
+  QUIT     = 3,
+  PLUS     = 4,
 };
 
 static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                         const int verbose, const bool dump_ind,
                         const int fast_mode) -> list_part_t
 {
-  auto *buffer_disk  = new unsigned char[16 * DEFAULT_SECTOR_SIZE];
-  auto *buffer_disk0 = new unsigned char[16 * DEFAULT_SECTOR_SIZE];
+  std::array<unsigned char, 16 * DEFAULT_SECTOR_SIZE> buffer_disk;
+  std::array<unsigned char, 16 * DEFAULT_SECTOR_SIZE> buffer_disk0;
   partition_t partition(disk_car.arch);
   /* TODO use circular buffer for try_offset and try_offset_raid */
   uint64_t try_offset[MAX_SEARCH_LOCATION];
@@ -657,13 +664,12 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
   /* Not every sector will be examined */
   search_location_init(disk_car, location_boundary, fast_mode);
   /* Scan the disk */
-  indstop_t ind_stop = INDSTOP_CONTINUE;
-  while (ind_stop != INDSTOP_QUIT && search_location < search_location_max)
+  indstop_t ind_stop = indstop_t::CONTINUE;
+  while (ind_stop != indstop_t::QUIT && search_location < search_location_max)
   {
-    CHS_t start;
-    int ask = 0;
-    offset2CHS_inline(disk_car, search_location, &start);
+    CHS_t start = offset2CHS_inline(disk_car, search_location);
 #ifdef HAVE_NCURSES
+    int ask = 0;
     if (disk_car.geom.heads_per_cylinder > 1)
     {
       if (old_cylinder != start.cylinder)
@@ -696,17 +702,17 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
       {
       case 1:
         if (ask_confirmation("Stop searching for more partitions ? (Y/N)") != 0)
-          ind_stop = INDSTOP_STOP;
+          ind_stop = indstop_t::STOP;
         else
         {
           screen_buffer_to_interface();
         }
         break;
       case 2:
-        ind_stop = INDSTOP_SKIP;
+        ind_stop = indstop_t::SKIP;
         break;
       case 3:
-        ind_stop = INDSTOP_PLUS;
+        ind_stop = indstop_t::PLUS;
         break;
       }
     }
@@ -714,52 +720,54 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
     {
       unsigned int sector_inc = 0;
       int test_nbr            = 0;
-      int search_now          = 0;
-      int search_now_raid     = 0;
+      bool search_now         = false;
+      bool search_now_raid    = false;
       while (try_offset_nbr > 0 && try_offset[0] <= search_location)
       {
-        unsigned int j;
         if (try_offset[0] == search_location)
-          search_now = 1;
-        for (j = 0; j < try_offset_nbr - 1; j++)
-          try_offset[j] = try_offset[j + 1];
-        try_offset_nbr--;
+          search_now = true;
+        std::shift_left(try_offset, try_offset + --try_offset_nbr, 1);
       }
       /* PC x/0/1 x/1/1 x/2/1 */
       /* PC Vista 2048 sectors unit */
       if (disk_car.arch == &arch_i386)
-        search_now |= (start.sector == 1 && fast_mode > 1) ||
-                      (start.sector == 1 && start.head <= 2) ||
-                      search_location % (2048 * 512) == 0;
+        search_now |=
+            (start.sector == 1 && (fast_mode > 1 || start.head <= 2)) ||
+            search_location % (2048 * 512) == 0;
       else
         search_now |= (search_location % location_boundary == 0);
       while (try_offset_raid_nbr > 0 && try_offset_raid[0] <= search_location)
       {
-        unsigned int j;
         if (try_offset_raid[0] == search_location)
-          search_now_raid = 1;
-        for (j = 0; j < try_offset_raid_nbr - 1; j++)
-          try_offset_raid[j] = try_offset_raid[j + 1];
-        try_offset_raid_nbr--;
+          search_now_raid = true;
+        std::shift_left(try_offset_raid,
+                        try_offset_raid + --try_offset_raid_nbr, 1);
       }
       do
       {
         int res               = 0;
-        partition.part_size   = (uint64_t)0;
+        partition.part_size   = 0;
         partition.part_offset = search_location;
         if (test_nbr == 0)
         {
-          if (search_now_raid > 0 || fast_mode > 1)
+          if (search_now_raid || fast_mode > 1)
           { /* Search Linux software RAID */
-            if (disk_car.pread(disk_car, buffer_disk, 8 * DEFAULT_SECTOR_SIZE,
+            if (disk_car.pread(disk_car, buffer_disk.data(),
+                               8 * DEFAULT_SECTOR_SIZE,
                                search_location) == 8 * DEFAULT_SECTOR_SIZE)
             {
-              if (recover_MD(disk_car,
-                             (const struct mdp_superblock_t *)buffer_disk,
-                             partition, verbose, dump_ind) == 0)
+              if (recover_MD(
+                      disk_car,
+                      (const struct mdp_superblock_t *)buffer_disk.data(),
+                      partition, verbose, dump_ind
+                  ) == 0)
               {
-                const auto *sb1 = (const struct mdp_superblock_1 *)buffer_disk;
-                if (to_little_endian(sb1->md_magic) == (unsigned int)MD_SB_MAGIC)
+                const auto *sb1 =
+                    std::start_lifetime_as<struct mdp_superblock_1>(
+                        buffer_disk.data()
+                    );
+                if (to_little_endian(sb1->md_magic) ==
+                    (unsigned int)MD_SB_MAGIC)
                 {
                   if (to_little_endian(sb1->major_version) == 0)
                     partition.part_offset -=
@@ -767,7 +775,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                                                       512) *
                         512;
                   else
-                    partition.part_offset -= to_little_endian(sb1->super_offset) * 512;
+                    partition.part_offset -=
+                        to_little_endian(sb1->super_offset) * 512;
                 }
                 else
                 {
@@ -777,7 +786,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                                                       512) *
                         512;
                   else
-                    partition.part_offset -= to_big_endian(sb1->super_offset) * 512;
+                    partition.part_offset -=
+                        to_big_endian(sb1->super_offset) * 512;
                 }
                 res = 1;
               }
@@ -797,8 +807,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
               (disk_car.arch == &arch_gpt &&
                (search_location % (2048 * 512) == (7 - 1) * 512)) ||
               (disk_car.arch == &arch_none && search_location == (7 - 1) * 512))
-            res = search_FAT_backup(buffer_disk, disk_car, partition, verbose,
-                                    dump_ind);
+            res = search_FAT_backup(buffer_disk.data(), disk_car, partition,
+                                    verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 2)
@@ -812,7 +822,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
               (disk_car.arch != &arch_i386 &&
                (search_location % location_boundary ==
                 (13 - 1) * disk_car.sector_size)))
-            res = search_exFAT_backup(buffer_disk, disk_car, partition);
+            res = search_exFAT_backup(buffer_disk.data(), disk_car, partition);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 3)
@@ -828,8 +838,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                search_location % location_boundary ==
                    (location_boundary - 512) &&
                search_location > 0))
-            res = search_NTFS_backup(buffer_disk, disk_car, partition, verbose,
-                                     dump_ind);
+            res = search_NTFS_backup(buffer_disk.data(), disk_car, partition,
+                                     verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 4)
@@ -843,13 +853,12 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                search_location % location_boundary ==
                    (location_boundary - 512) &&
                search_location > 0))
-            res = search_HFS_backup(buffer_disk, disk_car, partition, verbose,
-                                    dump_ind);
+            res = search_HFS_backup(buffer_disk.data(), disk_car, partition,
+                                    verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 5)
         {
-          int s_log_block_size;
           /* try backup superblock */
           /* It must be in fast_mode>0 because it can hide otherwise other
            * partition type */
@@ -859,7 +868,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
            * set_field(s_first_data_block, super->s_log_block_size ? 0 : 1); */
           /* Assumes that TestDisk is not running under Alpha and
            * s_blocks_per_group=8 * block size */
-          for (s_log_block_size = 0; (s_log_block_size <= 2) && (res <= 0);
+          for (int s_log_block_size = 0; (s_log_block_size <= 2) && (res <= 0);
                s_log_block_size++)
           {
             /* sparse superblock feature: The groups chosen are 0, 1 and powers
@@ -871,20 +880,22 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                 (s_log_block_size == 0 ? 2 * DEFAULT_SECTOR_SIZE : 0);
             if (search_location >= hd_offset)
             {
-              CHS_t start_ext2;
-              offset2CHS_inline(disk_car, search_location - hd_offset,
-                                &start_ext2);
+              CHS_t start_ext2 =
+                  offset2CHS_inline(disk_car, search_location - hd_offset);
               if (((disk_car.arch == &arch_i386 && start_ext2.sector == 1 &&
                     (start_ext2.head <= 2 || fast_mode > 1)) ||
                    (disk_car.arch == &arch_i386 &&
                     (search_location - hd_offset) % (2048 * 512) == 0) ||
                    (disk_car.arch != &arch_i386 &&
                     (search_location - hd_offset) % location_boundary == 0)) &&
-                  (disk_car.pread(disk_car, buffer_disk, 1024,
+                  (disk_car.pread(disk_car, buffer_disk.data(), 1024,
                                   search_location) == 1024))
 
               {
-                const auto *sb = (const struct ext2_super_block *)buffer_disk;
+                const auto *sb =
+                    std::start_lifetime_as<struct ext2_super_block>(
+                        buffer_disk.data()
+                    );
                 if (to_little_endian(sb->s_magic) == EXT2_SUPER_MAGIC &&
                     to_little_endian(sb->s_block_group_nr) > 0 &&
                     recover_EXT2(disk_car, sb, partition, verbose, dump_ind) ==
@@ -901,11 +912,12 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             test_nbr = 14;
           else
           {
-            if (disk_car.pread(disk_car, buffer_disk0, 16 * DEFAULT_SECTOR_SIZE,
+            if (disk_car.pread(disk_car, buffer_disk0.data(),
+                               16 * DEFAULT_SECTOR_SIZE,
                                partition.part_offset) ==
                 16 * DEFAULT_SECTOR_SIZE)
-              res = search_type_2(buffer_disk0, disk_car, partition, verbose,
-                                  dump_ind);
+              res = search_type_2(buffer_disk0.data(), disk_car, partition,
+                                  verbose, dump_ind);
             else
               res = -1;
             test_nbr++;
@@ -914,50 +926,50 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
         if (res <= 0 && test_nbr == 7)
         {
           if (res == 0)
-            res = search_type_1(buffer_disk0, disk_car, partition, verbose,
-                                dump_ind);
+            res = search_type_1(buffer_disk0.data(), disk_car, partition,
+                                verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 8)
         {
           if (res == 0)
-            res = search_type_0(buffer_disk0, disk_car, partition, verbose,
-                                dump_ind);
+            res = search_type_0(buffer_disk0.data(), disk_car, partition,
+                                verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 9)
         {
-          res = search_type_8(buffer_disk, disk_car, partition, verbose,
+          res = search_type_8(buffer_disk.data(), disk_car, partition, verbose,
                               dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 10)
         {
           /* Try to catch disklabel before BSD FFS partition */
-          res = search_type_16(buffer_disk, disk_car, partition, verbose,
+          res = search_type_16(buffer_disk.data(), disk_car, partition, verbose,
                                dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 11)
         {
-          res = search_type_64(buffer_disk, disk_car, partition, verbose,
+          res = search_type_64(buffer_disk.data(), disk_car, partition, verbose,
                                dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 12)
         {
           /* read to fill the cache */
-          disk_car.pread(disk_car, buffer_disk, 8 * DEFAULT_SECTOR_SIZE,
+          disk_car.pread(disk_car, buffer_disk.data(), 8 * DEFAULT_SECTOR_SIZE,
                          partition.part_offset + (63 + 16) * 512);
           /* Try to catch disklabel before BSD FFS partition */
-          res = search_type_128(buffer_disk, disk_car, partition, verbose,
-                                dump_ind);
+          res = search_type_128(buffer_disk.data(), disk_car, partition,
+                                verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 13)
         {
-          res = search_type_2048(buffer_disk, disk_car, partition, verbose,
-                                 dump_ind);
+          res = search_type_2048(buffer_disk.data(), disk_car, partition,
+                                 verbose, dump_ind);
           test_nbr++;
         }
         if (test_nbr >= 14)
@@ -993,14 +1005,14 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             const uint64_t pos_fin =
                 partition.part_offset + partition.part_size - 1;
             if (partition.upart_type != UP_MD &&
-                partition.upart_type != UP_MD1 && ind_stop == INDSTOP_CONTINUE)
-            { /* Detect Linux md 0.9 software raid */
-              unsigned int disk_factor;
-              for (disk_factor = 6; disk_factor >= 1; disk_factor--)
-              { /* disk_factor=1, detect Raid 0/1 */
+                partition.upart_type != UP_MD1 && ind_stop == indstop_t::CONTINUE)
+            {
+              /* Detect Linux md 0.9 software raid */
+              for (unsigned disk_factor = 6; disk_factor >= 1; disk_factor--)
+              {
+                /* disk_factor=1, detect Raid 0/1 */
                 /* disk_factor>1, detect Raid 5 */
-                unsigned int help_factor;
-                for (help_factor = 0;
+                for (unsigned help_factor = 0;
                      help_factor <= MD_MAX_CHUNK_SIZE / MD_RESERVED_BYTES + 3;
                      help_factor++)
                 {
@@ -1022,7 +1034,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             {
               {
                 partition_t new_partition = partition;
-                std::ignore = insert_new_partition(list_part, new_partition, false);
+                std::ignore =
+                    insert_new_partition(list_part, new_partition, false);
               }
               {
                 const uint64_t next_part_offset =
@@ -1061,7 +1074,8 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             {
               {
                 partition_t new_partition = partition;
-                std::ignore = insert_new_partition(list_part_bad, new_partition, false);
+                std::ignore =
+                    insert_new_partition(list_part_bad, new_partition, false);
               }
               if (verbose > 0)
                 log_warning(
@@ -1087,24 +1101,24 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
         }
       } while (sector_inc == 0);
     }
-    if (ind_stop == INDSTOP_SKIP)
+    if (ind_stop == indstop_t::SKIP)
     {
-      ind_stop = INDSTOP_CONTINUE;
+      ind_stop = indstop_t::CONTINUE;
       if (try_offset_nbr > 0 && search_location < try_offset[0])
         search_location = try_offset[0];
     }
-    else if (ind_stop == INDSTOP_PLUS)
+    else if (ind_stop == indstop_t::PLUS)
     {
-      ind_stop = INDSTOP_CONTINUE;
+      ind_stop = indstop_t::CONTINUE;
       search_location +=
           search_location_max / 20 / (1024 * 1024) * (1024 * 1014);
     }
-    else if (ind_stop == INDSTOP_STOP)
+    else if (ind_stop == indstop_t::STOP)
     {
       if (try_offset_nbr > 0 && search_location < try_offset[0])
         search_location = try_offset[0];
       else
-        ind_stop = INDSTOP_QUIT;
+        ind_stop = indstop_t::QUIT;
     }
     else
     { /* Optimized "search_location+=disk_car.sector_size;" */
@@ -1124,7 +1138,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
   if (fast_mode > 0)
     search_NTFS_from_backup(disk_car, list_part, verbose, dump_ind,
                             min_location, search_location_max);
-  if (ind_stop != INDSTOP_CONTINUE)
+  if (ind_stop != indstop_t::CONTINUE)
     log_info("Search for partition aborted\n");
   if (!list_part_bad.empty())
   {
@@ -1134,8 +1148,6 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
       interface_part_bad_ncurses(disk_car, list_part_bad);
 #endif
   }
-  delete[] buffer_disk0;
-  delete[] buffer_disk;
   return list_part;
 }
 
@@ -1340,7 +1352,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
         start.cylinder = offset2cylinder(disk, part_extended_offset - 1) + 1;
         start.head     = 0;
         start.sector   = 1;
-        tmp            = CHS2offset_inline(disk, &start);
+        tmp            = CHS2offset_inline(disk, start);
       }
       if (tmp < (*deb)->part_offset &&
           (deb == list_part.begin() ||
@@ -1372,7 +1384,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       end.cylinder = offset2cylinder(disk, part_extended_end) - 1;
       end.head     = disk.geom.heads_per_cylinder - 1;
       end.sector   = disk.geom.sectors_per_head;
-      tmp          = CHS2offset_inline(disk, &end);
+      tmp          = CHS2offset_inline(disk, end);
       if ((*fin)->part_offset + (*fin)->part_size - disk.sector_size <= tmp)
         part_extended_end = tmp;
     }
@@ -1399,7 +1411,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       else
         start.head = 0;
       start.sector = 1;
-      tmp          = CHS2offset_inline(disk, &start);
+      tmp          = CHS2offset_inline(disk, start);
     }
     if (tmp > 0 && tmp < (*deb)->part_offset &&
         (deb == list_part.begin() ||
@@ -1417,11 +1429,10 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
     }
     else
     {
-      CHS_t end;
-      offset2CHS_inline(disk, part_extended_end, &end);
+      CHS_t end = offset2CHS_inline(disk, part_extended_end);
       end.head   = disk.geom.heads_per_cylinder - 1;
       end.sector = disk.geom.sectors_per_head;
-      tmp        = CHS2offset_inline(disk, &end);
+      tmp        = CHS2offset_inline(disk, end);
     }
     if (tmp < disk.disk_size)
       part_extended_end = tmp;
@@ -1454,11 +1465,11 @@ static auto use_backup(disk_t &disk_car, list_part_t &list_part,
       switch (part.upart_type)
       {
       case UP_FAT32:
-        //fat32_boot_sector(disk_car, part, verbose, dump_ind, expert,
-        //                  current_cmd);
+        // fat32_boot_sector(disk_car, part, verbose, dump_ind, expert,
+        //                   current_cmd);
         break;
       case UP_NTFS:
-        //ntfs_boot_sector(disk_car, part, verbose, expert, current_cmd);
+        // ntfs_boot_sector(disk_car, part, verbose, expert, current_cmd);
         break;
       case UP_HFS:
       case UP_HFSP:
@@ -1486,8 +1497,8 @@ static void warning_geometry(const list_part_t &list_part, disk_t &disk,
     if (disk.geom.heads_per_cylinder != heads_per_cylinder)
     {
       log_warning(
-          "Warning: the current number of heads per cylinder is %u but the "
-          "correct value may be %u.\n",
+          "Warning: the current number of heads per cylinder is {} but the "
+          "correct value may be {}.",
           disk.geom.heads_per_cylinder, heads_per_cylinder
       );
 #ifdef HAVE_NCURSES
@@ -1511,12 +1522,11 @@ static auto ask_write_partition_table(const list_part_t &list_part_org,
                                       disk_t &disk_car, const int verbose,
                                       const bool dump_ind,
                                       const int ask_part_order,
-                                      const bool expert,
-                                      char **current_cmd, unsigned int *menu,
-                                      int *fast_mode) -> int
+                                      const bool expert, char **current_cmd,
+                                      unsigned int *menu, int *fast_mode) -> int
 {
   int res_interface_write;
-  int do_again           = 0;
+  bool do_again          = false;
   int max_ext            = 0;
   int can_ask_minmax_ext = 0;
   int no_confirm         = 0;
@@ -1529,35 +1539,40 @@ static auto ask_write_partition_table(const list_part_t &list_part_org,
     uint64_t partext_offset = 0;
     uint64_t partext_size   = 0;
     list_part = add_ext_part_i386(disk_car, list_part, !max_ext, verbose);
-    for (auto &part : list_part)
-      if (part.status == STATUS_EXT)
-      {
-        partext_offset = part.part_offset;
-        partext_size   = part.part_size;
-      }
+    if (auto part = std::ranges::find(list_part | std::views::reverse,
+                                      STATUS_EXT, &partition_t::status);
+        part != list_part.rend())
+    {
+      partext_offset = part->part_offset;
+      partext_size   = part->part_size;
+    }
     if (partext_offset > 0)
     {
       list_part = add_ext_part_i386(disk_car, list_part, max_ext, verbose);
-      for (auto &part : list_part)
-        if ((part.status == STATUS_EXT) &&
-            (partext_offset != part.part_offset ||
-             partext_size != part.part_size))
-
-          can_ask_minmax_ext = 1;
+      if (auto part =
+              std::ranges::find_if(list_part,
+                                   [&](const partition_t &part) -> bool {
+                                     return (part.status == STATUS_EXT) &&
+                                            (partext_offset !=
+                                                 part.part_offset ||
+                                             partext_size != part.part_size);
+                                   });
+          part != list_part.end())
+        can_ask_minmax_ext = 1;
     }
   }
   disk_car.arch->init_part_order(disk_car, list_part);
   if (ask_part_order != 0)
   {
-    /* Demande l'ordre des entrees dans le MBR */
+    /* Ask for the order of entries in the MBR */
 #ifdef HAVE_NCURSES
     ask_mbr_order_i386(disk_car, list_part);
 #endif
-    /* Demande l'ordre des partitions etendues */
+    /* Ask for the order of the extended partitions */
   }
   do
   {
-    do_again = 0;
+    do_again = false;
     res_interface_write =
         interface_write(disk_car, list_part, ((*fast_mode) < 1),
                         can_ask_minmax_ext, &no_confirm, current_cmd, menu);
@@ -1590,7 +1605,7 @@ static auto ask_write_partition_table(const list_part_t &list_part_org,
 #endif
 	    )
         {
-          log_info("write!\n");
+          log_info("write!");
           if (disk_car.arch->write_part(disk_car, list_part, RW, verbose))
           {
             display_message(ftxui::Component(), msg_PART_WR_ERR);
@@ -1602,18 +1617,18 @@ static auto ask_write_partition_table(const list_part_t &list_part_org,
             if (no_confirm == 0)
               display_message(
                   ftxui::Component(),
-                  "You will have to reboot for the change to take effect.\n"
+                  "You will have to reboot for the change to take effect."
               );
           }
         }
         else
-          log_info("Don't write, no confirmation\n");
+          log_info("Don't write, no confirmation");
       }
       break;
-    case 0:
+    default:
       if (disk_car.arch->write_part != nullptr)
       {
-        log_info("simulate write!\n");
+        log_info("simulate write!");
         disk_car.arch->write_part(disk_car, list_part, RO, verbose);
       }
       break;
@@ -1624,10 +1639,10 @@ static auto ask_write_partition_table(const list_part_t &list_part_org,
     case 'E':
       max_ext   = !max_ext;
       list_part = add_ext_part_i386(disk_car, list_part, max_ext, verbose);
-      do_again  = 1;
+      do_again  = true;
       break;
     }
-  } while (do_again == 1);
+  } while (do_again);
   return res_interface_write;
 }
 
@@ -1661,12 +1676,11 @@ auto interface_recovery(disk_t &disk_car, const list_part_t &list_part_org,
             "\nHint for advanced users: dmsetup may be used if you prefer to "
             "avoid rewriting the partition table for the moment:\n"
         );
-      for (unsigned int i = 0; auto &partition : list_part)
+      for (const auto [i, partition] : std::views::enumerate(list_part))
       {
         log_info("echo \"0 {} linear {} {}\" | dmsetup create test{}\n",
-                 (long long unsigned)(partition.part_size / 512),
-                 disk_car.device,
-                 (long long unsigned)(partition.part_offset / 512), i++);
+                 partition.part_size / 512, disk_car.device,
+                 partition.part_offset / 512, i);
       }
 #endif
     }
