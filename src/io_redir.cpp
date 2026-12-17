@@ -19,7 +19,9 @@
     Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
  */
+#include <algorithm>
 #include <cerrno>
+#include <list>
 #include <utility>
 #include <cstdio>
 #include <cstdlib>
@@ -30,20 +32,19 @@
 
 // #define DEBUG_IO_REDIR 1
 
-struct list_redir_t
+struct redir_t
 {
     uint64_t org_offset;
     uint64_t new_offset;
     unsigned int size;
     const void *mem;
-    list_redir_t *prev;
-    list_redir_t *next;
 };
+using list_redir_t = std::list<redir_t>;
 
 struct info_io_redir
 {
-    disk_t *disk_car;
-    list_redir_t *list_redir;
+    disk_t disk_car;
+    list_redir_t list_redir;
 };
 
 /*@
@@ -68,48 +69,38 @@ auto io_redir_add_redir(disk_t &disk_car, const uint64_t org_offset, const unsig
     if (disk_car.pread != &io_redir_pread)
     {
         auto *data = new struct info_io_redir;
-        disk_t old_disk_car = disk_car;
 #ifdef DEBUG_IO_REDIR
         log_trace("io_redir_add_redir: install functions org_offset={}, size={}, new_offset={}, mem={:p}",
                   (long long unsigned)org_offset, size, (long long unsigned)new_offset, mem);
 #endif
-        data->disk_car = &old_disk_car;
-        data->list_redir = nullptr;
+        data->disk_car = disk_car;
         disk_car.write_used = false;
         disk_car.data = data;
-        disk_car.description = old_disk_car.description;
-        disk_car.pwrite = old_disk_car.pwrite;
         disk_car.pread = &io_redir_pread;
         disk_car.clean = &io_redir_clean;
     }
     {
         auto *data = static_cast<struct info_io_redir *>(disk_car.data);
-        list_redir_t *prev_redir = nullptr;
-        list_redir_t *current_redir;
-        for (current_redir = data->list_redir;
-             (current_redir != nullptr) && org_offset < current_redir->org_offset + current_redir->size;
-             current_redir = current_redir->next)
-            prev_redir = current_redir;
-        if (current_redir != nullptr && org_offset >= current_redir->org_offset)
+        auto current_redir = std::ranges::find_if_not(
+            data->list_redir, [&](redir_t &redir) -> bool {
+              return org_offset < redir.org_offset + redir.size;
+            }
+        );
+        if (current_redir != data->list_redir.end() && org_offset >= current_redir->org_offset)
         {
             log_critical("io_redir_add_redir failed: already redirected\n");
             return 1;
         }
         {
-            list_redir_t *new_redir;
 #ifdef DEBUG_IO_REDIR
             log_trace("io_redir_add_redir: add redirection\n");
 #endif
-            new_redir = new list_redir_t;
-            new_redir->org_offset = org_offset;
-            new_redir->size = size;
-            new_redir->new_offset = new_offset;
-            new_redir->mem = mem;
-            new_redir->next = current_redir;
-            if (prev_redir != nullptr)
-                prev_redir->next = new_redir;
-            else
-                data->list_redir = new_redir;
+            redir_t new_redir;
+            new_redir.org_offset = org_offset;
+            new_redir.size = size;
+            new_redir.new_offset = new_offset;
+            new_redir.mem = mem;
+            data->list_redir.insert(current_redir, new_redir);
         }
     }
     return 0;
@@ -124,29 +115,20 @@ auto io_redir_del_redir(disk_t &disk_car, uint64_t org_offset) -> int
     }
     {
         auto *data = static_cast<struct info_io_redir *>(disk_car.data);
-        list_redir_t *current_redir;
-        for (current_redir = data->list_redir; (current_redir != nullptr) && org_offset != current_redir->org_offset;
-             current_redir = current_redir->next)
-            ;
-        if (current_redir != nullptr)
+        auto current_redir = std::ranges::find(data->list_redir, org_offset,
+                                               &redir_t::org_offset);
+        if (current_redir != data->list_redir.end())
         {
 #ifdef DEBUG_IO_REDIR
             log_trace("io_redir_del_redir: remove redirection\n");
 #endif
-            if (current_redir->prev != nullptr)
-                current_redir->prev->next = current_redir->next;
-            if (current_redir->next != nullptr)
-                current_redir->next->prev = current_redir->prev;
-            if (data->list_redir == current_redir)
-                data->list_redir = current_redir->next;
-            delete current_redir;
-            if (data->list_redir == nullptr)
+            data->list_redir.erase(current_redir);
+            if (data->list_redir.empty())
             {
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_del_redir: uninstall functions\n");
 #endif
-                disk_car = *data->disk_car;
-                delete data->disk_car;
+                disk_car = data->disk_car;
                 delete data;
             }
             return 0;
@@ -161,7 +143,6 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
     auto *data = static_cast<struct info_io_redir *>(disk_car.data);
     uint64_t current_offset = offset;
     unsigned int current_count = count;
-    list_redir_t *current_redir;
 #ifdef DEBUG_IO_REDIR
     log_trace("io_redir_pread: count={} offset={}", count, (long long unsigned)offset);
 #endif
@@ -169,13 +150,13 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
     {
         unsigned int read_size;
         int res = 0;
-        for (current_redir = data->list_redir;
-             (current_redir != nullptr) &&
-             (current_redir->org_offset > offset ||
-              offset >= current_redir->org_offset + current_redir->size);
-             current_redir = current_redir->next)
-          ;
-        if (current_redir != nullptr)
+        auto current_redir = std::ranges::find_if_not(
+            data->list_redir, [&](redir_t &redir) -> bool {
+              return redir.org_offset > offset ||
+                     offset >= redir.org_offset + redir.size;
+            }
+        );
+        if (current_redir != data->list_redir.end())
         {
             if (current_redir->org_offset > current_offset)
             {
@@ -184,7 +165,7 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_pread: read {} bytes before redirection\n", read_size);
 #endif
-                res = data->disk_car->pread(*data->disk_car, buffer, read_size, current_offset);
+                res = data->disk_car.pread(data->disk_car, buffer, read_size, current_offset);
                 current_count -= read_size;
                 current_offset += read_size;
                 buffer = static_cast<unsigned char *>(buffer) + read_size;
@@ -205,7 +186,7 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_pread: read {} from another position\n", read_size);
 #endif
-                res = data->disk_car->pread(*data->disk_car, buffer, read_size,
+                res = data->disk_car.pread(data->disk_car, buffer, read_size,
                                             current_redir->new_offset + current_offset - current_redir->org_offset);
                 ;
             }
@@ -216,7 +197,7 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
 #ifdef DEBUG_IO_REDIR
             log_trace("io_redir_pread: normal read of {} bytes\n", read_size);
 #endif
-            res = data->disk_car->pread(*data->disk_car, buffer, read_size, current_offset);
+            res = data->disk_car.pread(data->disk_car, buffer, read_size, current_offset);
         }
         if (std::cmp_not_equal(res, read_size))
             return res;
@@ -232,9 +213,8 @@ static void io_redir_clean(disk_t &disk_car)
     if (disk_car.data)
     {
         auto *data = static_cast<struct info_io_redir *>(disk_car.data);
-        data->disk_car->clean(*data->disk_car);
-        delete data->disk_car;
-        delete static_cast<struct info_io_redir *>(disk_car.data);
+        data->disk_car.clean(data->disk_car);
+        delete data;
         disk_car.data = nullptr;
     }
 }
