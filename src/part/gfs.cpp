@@ -57,8 +57,8 @@ static auto test_gfs2(const disk_t &disk, const struct gfs2_sb *sb,
 
 auto check_gfs2(disk_t &disk, partition_t &partition) -> int
 {
-  std::array<unsigned char, 512> buffer;
-  if (disk.pread(disk, buffer.data(), 512,
+  std::array<std::byte, 512> buffer;
+  if (disk.pread(disk, buffer,
                  partition.part_offset +
                      (GFS2_SB_ADDR << GFS2_BASIC_BLOCK_SHIFT)) != 512)
   {

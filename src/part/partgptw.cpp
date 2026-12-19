@@ -20,6 +20,7 @@
 
  */
 
+#include <cstddef>
 #if !defined(SINGLE_PARTITION_TYPE) || defined(SINGLE_PARTITION_GPT)
 #include <config.h>
 
@@ -212,7 +213,7 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   if (ro > 0)
     return 0;
   gpt_entries_org = new struct gpt_ent[hdr_entries];
-  disk_car.pread(disk_car, gpt_entries_org, gpt_entries_size,
+  disk_car.pread(disk_car, std::as_writable_bytes(std::span(gpt_entries_org, hdr_entries)),
                  2 * disk_car.sector_size);
 
   gpt_entries = new struct gpt_ent[hdr_entries];
@@ -225,14 +226,18 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     }
   }
   gpt = std::start_lifetime_as<struct gpt_hdr>(
-      new unsigned char[disk_car.sector_size]
+      new std::byte[disk_car.sector_size]
   );
   gpt_org = std::start_lifetime_as<struct gpt_hdr>(
-      new unsigned char[disk_car.sector_size]
+      new std::byte[disk_car.sector_size]
   );
-  if (std::cmp_equal(disk_car.pread(disk_car, gpt_org, disk_car.sector_size,
-                                    disk_car.sector_size),
-                     disk_car.sector_size))
+  if (std::cmp_equal(
+          disk_car.pread(disk_car,
+                         std::span(reinterpret_cast<std::byte *>(gpt_org),
+                                   disk_car.sector_size),
+                         disk_car.sector_size),
+          disk_car.sector_size
+      ))
     gpt->hdr_guid = gpt_org->hdr_guid;
   else
     efi_generate_uuid(&gpt->hdr_guid);
@@ -261,11 +266,12 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   dump2_log(gpt, gpt_org, disk_car->sector_size);
 #endif
 
-  if (std::cmp_not_equal(
-          disk_car.pwrite(disk_car, gpt_entries, gpt_entries_size,
-                          to_little_endian(gpt->hdr_lba_table) * disk_car.sector_size),
-          gpt_entries_size
-      ))
+  if (std::cmp_not_equal(disk_car.pwrite(disk_car,
+                                         std::as_bytes(std::span(gpt_entries,
+                                                                 hdr_entries)),
+                                         to_little_endian(gpt->hdr_lba_table) *
+                                             disk_car.sector_size),
+                         gpt_entries_size))
   {
     delete[] gpt_org;
     delete[] gpt_entries_org;
@@ -273,10 +279,14 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     delete[] gpt_entries;
     return 1;
   }
-  if (std::cmp_not_equal(disk_car.pwrite(disk_car, gpt, disk_car.sector_size,
-                                         to_little_endian(gpt->hdr_lba_self) *
-                                             disk_car.sector_size),
-                         disk_car.sector_size))
+  if (std::cmp_not_equal(
+          disk_car.pwrite(disk_car,
+                          std::span(reinterpret_cast<std::byte *>(gpt),
+                                    disk_car.sector_size),
+                          to_little_endian(gpt->hdr_lba_self) *
+                              disk_car.sector_size),
+          disk_car.sector_size
+      ))
   {
     delete[] gpt_org;
     delete[] gpt_entries_org;
@@ -291,11 +301,12 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   gpt->hdr_crc_self = to_little_endian(0);
   gpt->hdr_crc_self =
       to_little_endian(get_crc32(std::span(reinterpret_cast<const unsigned char*>(gpt), to_little_endian(gpt->hdr_size)), 0xFFFFFFFF) ^ 0xFFFFFFFF);
-  if (std::cmp_not_equal(
-          disk_car.pwrite(disk_car, gpt_entries, gpt_entries_size,
-                          to_little_endian(gpt->hdr_lba_table) * disk_car.sector_size),
-          gpt_entries_size
-      ))
+  if (std::cmp_not_equal(disk_car.pwrite(disk_car,
+                                         std::as_bytes(std::span(gpt_entries,
+                                                                 hdr_entries)),
+                                         to_little_endian(gpt->hdr_lba_table) *
+                                             disk_car.sector_size),
+                         gpt_entries_size))
   {
     delete[] gpt_org;
     delete[] gpt_entries_org;
@@ -303,10 +314,14 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     delete[] gpt_entries;
     return 1;
   }
-  if (std::cmp_not_equal(disk_car.pwrite(disk_car, gpt, disk_car.sector_size,
-                                         to_little_endian(gpt->hdr_lba_self) *
-                                             disk_car.sector_size),
-                         disk_car.sector_size))
+  if (std::cmp_not_equal(
+          disk_car.pwrite(disk_car,
+                          std::span(reinterpret_cast<std::byte *>(gpt),
+                                    disk_car.sector_size),
+                          to_little_endian(gpt->hdr_lba_self) *
+                              disk_car.sector_size),
+          disk_car.sector_size
+      ))
   {
     delete[] gpt_org;
     delete[] gpt_entries_org;

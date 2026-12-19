@@ -21,11 +21,13 @@
  */
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <format>
 #include <memory>
+#include <span>
 #include <string_view>
 #include "md.hpp"
 #include "src/common.hpp"
@@ -213,8 +215,11 @@ auto check_MD(disk_t &disk_car, partition_t &partition, const int verbose)
 #ifndef DISABLED_FOR_FRAMAC
   auto *sb = new struct mdp_superblock_t;
   /* MD version 1.1 */
-  if (disk_car.pread(disk_car, sb, MD_SB_BYTES, partition.part_offset) ==
-      MD_SB_BYTES)
+  if (disk_car.pread(disk_car,
+                     std::span<std::byte, MD_SB_BYTES>(
+                         reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                     ),
+                     partition.part_offset) == MD_SB_BYTES)
   {
     const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(sb);
     if (to_little_endian(sb1->md_magic) == MD_SB_MAGIC && to_little_endian(sb1->major_version) == 1 &&
@@ -239,7 +244,10 @@ auto check_MD(disk_t &disk_car, partition_t &partition, const int verbose)
     }
   }
   /* MD version 1.2 */
-  if (disk_car.pread(disk_car, sb, MD_SB_BYTES,
+  if (disk_car.pread(disk_car,
+                     std::span<std::byte, MD_SB_BYTES>(
+                         reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                     ),
                      partition.part_offset + 4096) == MD_SB_BYTES)
   {
     const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(sb);
@@ -273,7 +281,10 @@ auto check_MD(disk_t &disk_car, partition_t &partition, const int verbose)
       ; // log_verbose("Raid md 0.90 offset {}\n", (long long
         // unsigned)offset/512);
     }
-    if (disk_car.pread(disk_car, sb, MD_SB_BYTES,
+    if (disk_car.pread(disk_car,
+                       std::span<std::byte, MD_SB_BYTES>(
+                           reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                       ),
                        partition.part_offset + offset) == MD_SB_BYTES)
     {
       if (to_little_endian(sb->md_magic) == MD_SB_MAGIC && to_little_endian(sb->major_version) == 0 &&
@@ -305,7 +316,10 @@ auto check_MD(disk_t &disk_car, partition_t &partition, const int verbose)
       ; // log_verbose("Raid md 1.0 offset {}\n", (long long
         // unsigned)offset/512);
     }
-    if (disk_car.pread(disk_car, sb, MD_SB_BYTES,
+    if (disk_car.pread(disk_car,
+                       std::span<std::byte, MD_SB_BYTES>(
+                           reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                       ),
                        partition.part_offset + offset) == MD_SB_BYTES)
     {
       const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(sb);
@@ -344,7 +358,10 @@ auto recover_MD_from_partition(disk_t &disk_car, partition_t &partition,
   {
     const uint64_t offset =
         MD_NEW_SIZE_SECTORS(partition.part_size / 512) * 512;
-    if (disk_car.pread(disk_car, sb, MD_SB_BYTES,
+    if (disk_car.pread(disk_car,
+                       std::span<std::byte, MD_SB_BYTES>(
+                           reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                       ),
                        partition.part_offset + offset) == MD_SB_BYTES)
     {
       if (recover_MD(disk_car, sb, partition, verbose, false) == 0)
@@ -359,7 +376,10 @@ auto recover_MD_from_partition(disk_t &disk_car, partition_t &partition,
   {
     const uint64_t offset =
         (((partition.part_size / 512) - 8 * 2) & ~(4 * 2 - 1)) * 512;
-    if (disk_car.pread(disk_car, sb, MD_SB_BYTES,
+    if (disk_car.pread(disk_car,
+                       std::span<std::byte, MD_SB_BYTES>(
+                           reinterpret_cast<std::byte *>(sb), MD_SB_BYTES
+                       ),
                        partition.part_offset + offset) == MD_SB_BYTES)
     {
       const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(sb);

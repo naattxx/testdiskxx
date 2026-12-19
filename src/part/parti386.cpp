@@ -22,9 +22,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -597,9 +599,11 @@ static auto read_part_i386(disk_t &disk_car, const int verbose,
   std::vector<unsigned char> buffer(disk_car.sector_size);
   /*@ assert valid_list_part(new_list_part); */
   screen_buffer_reset();
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(), disk_car.sector_size,
-                                        static_cast<uint64_t>(0)),
-                         disk_car.sector_size))
+  if (std::cmp_not_equal(
+          disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
+                         static_cast<uint64_t>(0)),
+          disk_car.sector_size
+      ))
   {
     screen_buffer_add(msg_PART_RD_ERR);
     return new_list_part;
@@ -733,24 +737,24 @@ static auto get_ext_data_i386(disk_t &disk_car, list_part_t &list_part,
        partition_ext.has_value() && nbr_part < 32;
        partition_ext = partition_next_ext)
   {
-    unsigned char buffer[DEFAULT_SECTOR_SIZE];
+    std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
     int nb_hidden = 0, nb_mb = 0, nb_part = 0, nb_ext = 0, nb_boot = 0;
     unsigned int i;
     partition_next_ext = std::nullopt;
     if (partition_ext->part_offset == 0)
       return list_part;
-    if (disk_car.pread(disk_car, &buffer, sizeof(buffer),
+    if (disk_car.pread(disk_car, buffer,
                        partition_ext->part_offset) != sizeof(buffer))
       return list_part;
-    if ((buffer[0x1FE] != static_cast<unsigned char>(0x55)) ||
-        (buffer[0x1FF] != static_cast<unsigned char>(0xAA)))
+    if ((buffer[0x1FE] != std::byte{0x55}) ||
+        (buffer[0x1FF] != std::byte{0xAA}))
     {
       screen_buffer_add("\ntest_logical: " msg_TBL_NMARK);
       return list_part;
     }
     for (i = 0; i < 4; i++)
     {
-      const struct partition_dos *p = pt_offset(buffer, i);
+      const struct partition_dos *p = pt_offset(buffer.data(), i);
       if (p->boot_ind == static_cast<unsigned char>(0x80))
         nb_boot++;
       switch (p->sys_ind)
@@ -793,7 +797,7 @@ static auto get_ext_data_i386(disk_t &disk_car, list_part_t &list_part,
       screen_buffer_add("Logical partition must not be bootable\n");
     for (i = 0; i < 4; i++)
     {
-      const struct partition_dos *p = pt_offset(buffer, i);
+      const struct partition_dos *p = pt_offset(buffer.data(), i);
       if (p->sys_ind != 0)
       {
         partition_t new_partition(&arch_i386);
@@ -970,7 +974,9 @@ static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
   {
     log_trace("write_mbr_i386: starting...");
   }
-  if (disk_car.pread(disk_car, buffer_org, DEFAULT_SECTOR_SIZE,
+  if (disk_car.pread(disk_car,
+                     std::as_writable_bytes(std::span(buffer_org,
+                                                      DEFAULT_SECTOR_SIZE)),
                      static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
   {
     log_error(msg_PART_RD_ERR);
@@ -1027,8 +1033,10 @@ static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
   }
   if (ro == 0)
   {
-    if (disk_car.pwrite(disk_car, buffer, DEFAULT_SECTOR_SIZE,
-                        static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
+    if (disk_car.pwrite(
+            disk_car, std::as_bytes(std::span(buffer_org, DEFAULT_SECTOR_SIZE)),
+            static_cast<uint64_t>(0)
+        ) != DEFAULT_SECTOR_SIZE)
     {
       delete[] buffer_org;
       delete[] buffer;
@@ -1086,7 +1094,9 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
                offset2sector(disk_car, current_pos),
                (long unsigned)(current_pos / disk_car.sector_size));
     }
-    if (disk_car.pread(disk_car, &buffer_org, sizeof(buffer_org),
+    if (disk_car.pread(disk_car,
+                       std::as_writable_bytes(std::span(buffer_org,
+                                                        sizeof(buffer_org))),
                        current_pos) != sizeof(buffer_org))
     {
       memset(buffer_org, 0, DEFAULT_SECTOR_SIZE);
@@ -1102,8 +1112,9 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
     }
     else
     {
-      if (disk_car.pwrite(disk_car, &buffer, sizeof(buffer), current_pos) !=
-          sizeof(buffer))
+      if (disk_car.pwrite(disk_car,
+                          std::as_bytes(std::span(buffer, sizeof(buffer))),
+                          current_pos) != sizeof(buffer))
       {
         res = 1;
       }
@@ -1125,7 +1136,9 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
                  offset2sector(disk_car, current_pos),
                  (long unsigned)(current_pos / disk_car.sector_size));
       }
-      if (disk_car.pread(disk_car, &buffer_org, sizeof(buffer_org),
+      if (disk_car.pread(disk_car,
+                         std::as_writable_bytes(std::span(buffer_org,
+                                                          sizeof(buffer_org))),
                          current_pos) != sizeof(buffer_org))
       {
         memset(buffer_org, 0, DEFAULT_SECTOR_SIZE);
@@ -1211,8 +1224,9 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
       }
       else
       {
-        if (disk_car.pwrite(disk_car, &buffer, sizeof(buffer), current_pos) !=
-            sizeof(buffer))
+        if (disk_car.pwrite(disk_car,
+                            std::as_bytes(std::span(buffer, sizeof(buffer))),
+                            current_pos) != sizeof(buffer))
         {
           res = 1;
         }
@@ -1254,16 +1268,16 @@ static auto diff(const unsigned char buffer[DEFAULT_SECTOR_SIZE],
 
 static auto write_MBR_code_i386(disk_t &disk_car) -> int
 {
-  unsigned char buffer[DEFAULT_SECTOR_SIZE];
-  if (disk_car.pread(disk_car, buffer, DEFAULT_SECTOR_SIZE,
-                     static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, static_cast<uint64_t>(0)) !=
+      DEFAULT_SECTOR_SIZE)
   {
     log_error(msg_PART_RD_ERR);
-    memset(buffer, 0, sizeof(buffer));
+    buffer.fill(std::byte{0});
   }
-  write_MBR_code_i386_aux(buffer);
-  if (disk_car.pwrite(disk_car, buffer, DEFAULT_SECTOR_SIZE,
-                      static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
+  write_MBR_code_i386_aux(reinterpret_cast<unsigned char *>(buffer.data()));
+  if (disk_car.pwrite(disk_car, buffer, static_cast<uint64_t>(0)) !=
+      DEFAULT_SECTOR_SIZE)
   {
     return 1;
   }
@@ -1898,8 +1912,13 @@ static void init_structure_i386(const disk_t &disk_car, list_part_t &list_part,
 static auto erase_list_part_i386(disk_t &disk) -> int
 {
   unsigned char buffer[DEFAULT_SECTOR_SIZE];
-  if (disk.pread(disk, buffer, DEFAULT_SECTOR_SIZE, static_cast<uint64_t>(0)) !=
-      DEFAULT_SECTOR_SIZE)
+  if (disk.pread(
+          disk,
+          std::as_writable_bytes(std::span<unsigned char, DEFAULT_SECTOR_SIZE>(
+              buffer, DEFAULT_SECTOR_SIZE
+          )),
+          static_cast<uint64_t>(0)
+      ) != DEFAULT_SECTOR_SIZE)
   {
     log_error(msg_PART_RD_ERR);
     memset(buffer, 0, sizeof(buffer));
@@ -1911,7 +1930,10 @@ static auto erase_list_part_i386(disk_t &disk) -> int
   /* Remove Sun signature */
   if (buffer[0x1fc] == 0xda && buffer[0x1fd] == 0xbe)
     buffer[0x1fc] = 0;
-  if (disk.pwrite(disk, buffer, DEFAULT_SECTOR_SIZE,
+  if (disk.pwrite(disk,
+                  std::as_bytes(std::span<unsigned char, DEFAULT_SECTOR_SIZE>(
+                      buffer, DEFAULT_SECTOR_SIZE
+                  )),
                   static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
   {
     return 1;
@@ -1919,14 +1941,17 @@ static auto erase_list_part_i386(disk_t &disk) -> int
   {
     /* Erase XBOX signature if present */
     auto *xboxlabel =
-        std::start_lifetime_as<struct xbox_partition>(new unsigned char[0x800]);
-    if ((static_cast<unsigned>(disk.pread(disk, xboxlabel, 0x800, 0)) ==
-         0x800) &&
+        std::start_lifetime_as<struct xbox_partition>(new std::byte[0x800]);
+    if ((static_cast<unsigned>(disk.pread(
+             disk, std::span(reinterpret_cast<std::byte *>(xboxlabel), 0x800), 0
+         )) == 0x800) &&
         (memcmp(xboxlabel->magic, "BRFR", 4) == 0))
 
     {
       memset(xboxlabel->magic, 0, 4);
-      disk.pwrite(disk, xboxlabel, 0x800, 0);
+      disk.pwrite(disk,
+                  std::span(reinterpret_cast<std::byte *>(xboxlabel), 0x800),
+                  0);
     }
 
     delete[] xboxlabel;
@@ -1934,15 +1959,20 @@ static auto erase_list_part_i386(disk_t &disk) -> int
   {
     /* Erase EFI GPT signature if present */
     auto *gpt =
-        std::start_lifetime_as<struct gpt_hdr>(new unsigned char[disk.sector_size]);
-    if (std::cmp_equal(disk.pread(disk, gpt, disk.sector_size,
+        std::start_lifetime_as<struct gpt_hdr>(new std::byte[disk.sector_size]);
+    if (std::cmp_equal(disk.pread(disk,
+                                  std::span(reinterpret_cast<std::byte *>(gpt),
+                                            disk.sector_size),
                                   disk.sector_size),
                        disk.sector_size) &&
         (memcmp(gpt->hdr_sig, GPT_HDR_SIG, 8) == 0))
 
     {
       memset(gpt->hdr_sig, 0, 8);
-      disk.pwrite(disk, gpt, disk.sector_size, disk.sector_size);
+      disk.pwrite(
+          disk, std::span(reinterpret_cast<std::byte *>(gpt), disk.sector_size),
+          disk.sector_size
+      );
     }
 
     delete[] gpt;

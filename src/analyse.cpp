@@ -21,9 +21,12 @@
  */
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <span>
+#include <utility>
 #include "analyse.hpp"
 #include "common.hpp"
 #include "part/exfat.hpp"
@@ -63,13 +66,14 @@
 #include "log.hpp"
 #include "part/parti386.hpp"
 
-auto search_NTFS_backup(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose,
-                       const bool dump_ind) -> int
+auto search_NTFS_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer,
+                        disk_t &disk, partition_t &partition, const int verbose,
+                        const bool dump_ind) -> int
 {
-    if (disk.pread(disk, buffer, DEFAULT_SECTOR_SIZE, partition.part_offset) != DEFAULT_SECTOR_SIZE)
+    if (disk.pread(disk, buffer, partition.part_offset) != DEFAULT_SECTOR_SIZE)
         return -1;
     {
-        const auto *ntfs_header = std::start_lifetime_as<struct ntfs_boot_sector>(buffer);
+        const auto *ntfs_header = std::start_lifetime_as<struct ntfs_boot_sector>(buffer.data());
 #ifndef DISABLED_FOR_FRAMAC
         /* NTFS recovery using backup sector */
         if (to_little_endian(ntfs_header->marker) == 0xAA55 &&
@@ -80,10 +84,10 @@ auto search_NTFS_backup(unsigned char *buffer, disk_t &disk, partition_t &partit
     return 0;
 }
 
-auto search_HFS_backup(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose,
+auto search_HFS_backup(std::byte *buffer, disk_t &disk, partition_t &partition, const int verbose,
                       const bool dump_ind) -> int
 {
-    if (disk.pread(disk, buffer, 0x400, partition.part_offset) != 0x400)
+    if (disk.pread(disk, std::span<std::byte, 0x400>(buffer, 0x400), partition.part_offset) != 0x400)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     {
@@ -107,12 +111,13 @@ auto search_HFS_backup(unsigned char *buffer, disk_t &disk, partition_t &partiti
     return 0;
 }
 
-auto search_exFAT_backup(unsigned char *buffer, disk_t &disk, partition_t &partition) -> int
+auto search_exFAT_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer,
+                         disk_t &disk, partition_t &partition) -> int
 {
-    if (disk.pread(disk, buffer, DEFAULT_SECTOR_SIZE, partition.part_offset) != DEFAULT_SECTOR_SIZE)
+    if (disk.pread(disk, buffer, partition.part_offset) != DEFAULT_SECTOR_SIZE)
         return -1;
     {
-        const auto *exfat_header = std::start_lifetime_as<struct exfat_super_block>(buffer);
+        const auto *exfat_header = std::start_lifetime_as<struct exfat_super_block>(buffer.data());
         /* EXFAT recovery using backup sector */
         if (to_little_endian(exfat_header->signature) == 0xAA55 && recover_exFAT(disk, exfat_header, partition) == 0)
         {
@@ -123,13 +128,14 @@ auto search_exFAT_backup(unsigned char *buffer, disk_t &disk, partition_t &parti
     return 0;
 }
 
-auto search_FAT_backup(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose,
-                      const bool dump_ind) -> int
+auto search_FAT_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer,
+                       disk_t &disk, partition_t &partition, const int verbose,
+                       const bool dump_ind) -> int
 {
-    if (disk.pread(disk, buffer, DEFAULT_SECTOR_SIZE, partition.part_offset) != DEFAULT_SECTOR_SIZE)
+    if (disk.pread(disk, buffer, partition.part_offset) != DEFAULT_SECTOR_SIZE)
         return -1;
     {
-        const auto *fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer);
+        const auto *fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer.data());
         /* FAT32 recovery using backup sector */
         if (to_little_endian(fat_header->marker) == 0xAA55 && recover_FAT(disk, fat_header, partition, verbose, dump_ind, 1) == 0)
             return 1;
@@ -137,7 +143,7 @@ auto search_FAT_backup(unsigned char *buffer, disk_t &disk, partition_t &partiti
     return 0;
 }
 
-auto search_type_0(const unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose,
+auto search_type_0(const std::byte *buffer, disk_t &disk, partition_t &partition, const int verbose,
                   const bool dump_ind) -> int
 {
 #ifndef DISABLED_FOR_FRAMAC
@@ -234,14 +240,17 @@ auto search_type_0(const unsigned char *buffer, disk_t &disk, partition_t &parti
 #endif
 #if !defined(SINGLE_PARTITION_TYPE) || defined(SINGLE_PARTITION_I386)
     /* Try to locate logical partition that may host truecrypt encrypted filesystem */
-    if (buffer[0x1fe] == 0x55 && buffer[0x1ff] == 0xAA && recover_i386_logical(disk, buffer, partition) == 0 &&
-        partition.upart_type == UP_UNK)
-        return 1;
+  if (buffer[0x1fe] == std::byte {0x55} && buffer[0x1ff] == std::byte {0xAA} &&
+      recover_i386_logical(disk,
+                           reinterpret_cast<const unsigned char *>(buffer),
+                           partition) == 0 &&
+      partition.upart_type == UP_UNK)
+    return 1;
 #endif
     return 0;
 }
 
-auto search_type_1(const unsigned char *buffer, const disk_t &disk, partition_t &partition, const int verbose,
+auto search_type_1(const std::byte *buffer, const disk_t &disk, partition_t &partition, const int verbose,
                   const bool dump_ind) -> int
 {
 #ifndef DISABLED_FOR_FRAMAC
@@ -282,7 +291,7 @@ auto search_type_1(const unsigned char *buffer, const disk_t &disk, partition_t 
     return 1;
   if (memcmp(reinterpret_cast<const char *>(lvm2->type), LVM2_LABEL,
              sizeof(lvm2->type)) == 0 &&
-      recover_LVM2(disk, (buffer + 0x200), partition, verbose, dump_ind) == 0)
+      recover_LVM2(disk, reinterpret_cast<const unsigned char*>(buffer + 0x200), partition, verbose, dump_ind) == 0)
     return 1;
   if (to_little_endian(sunlabel->magic_start) == SUN_LABEL_MAGIC_START &&
       recover_sun_i386(disk, sunlabel, partition, verbose, dump_ind) == 0)
@@ -291,7 +300,7 @@ auto search_type_1(const unsigned char *buffer, const disk_t &disk, partition_t 
     return 0;
 }
 
-auto search_type_2(const unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose,
+auto search_type_2(const std::byte *buffer, disk_t &disk, partition_t &partition, const int verbose,
                   const bool dump_ind) -> int
 {
 #ifndef DISABLED_FOR_FRAMAC
@@ -325,22 +334,24 @@ auto search_type_2(const unsigned char *buffer, disk_t &disk, partition_t &parti
     return 0;
 }
 
-auto search_type_8(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
+auto search_type_8(std::span<std::byte, 8 * DEFAULT_SECTOR_SIZE> buffer,
+                   disk_t &disk, partition_t &partition, const int verbose,
+                   const bool dump_ind) -> int
 {
     if (verbose > 2)
     {
       log_trace("search_type_8 lba={}",
                 partition.part_offset / disk.sector_size);
     }
-    if (disk.pread(disk, buffer, 4096, partition.part_offset + 4096) != 4096)
+    if (disk.pread(disk, buffer, partition.part_offset + 8 * DEFAULT_SECTOR_SIZE) != 8 * DEFAULT_SECTOR_SIZE)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     { /* MD 1.2 */
-        const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(buffer);
+        const auto *sb1 = std::start_lifetime_as<struct mdp_superblock_1>(buffer.data());
         if (to_little_endian(sb1->major_version) == 1 &&
-            recover_MD(disk, std::start_lifetime_as<struct mdp_superblock_t>(buffer), partition, verbose, dump_ind) == 0)
+            recover_MD(disk, std::start_lifetime_as<struct mdp_superblock_t>(buffer.data()), partition, verbose, dump_ind) == 0)
         {
-            partition.part_offset -= to_little_endian(sb1->super_offset) * 512 - 4096;
+            partition.part_offset -= to_little_endian(sb1->super_offset) * DEFAULT_SECTOR_SIZE - 8 * DEFAULT_SECTOR_SIZE;
             return 1;
         }
     }
@@ -348,7 +359,9 @@ auto search_type_8(unsigned char *buffer, disk_t &disk, partition_t &partition, 
     return 0;
 }
 
-auto search_type_16(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
+auto search_type_16(std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer,
+                    disk_t &disk, partition_t &partition, const int verbose,
+                    const bool dump_ind) -> int
 {
     if (verbose > 2)
     {
@@ -356,13 +369,13 @@ auto search_type_16(unsigned char *buffer, disk_t &disk, partition_t &partition,
                 partition.part_offset / disk.sector_size);
     }
     /* 8k offset */
-    if (disk.pread(disk, buffer, 3 * DEFAULT_SECTOR_SIZE, partition.part_offset + 16 * 512) !=
+    if (disk.pread(disk, buffer, partition.part_offset + 16 * 512) !=
         3 * DEFAULT_SECTOR_SIZE)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     {
-        const auto *ufs = std::start_lifetime_as<struct ufs_super_block>(buffer);
-        const auto *zfs = std::start_lifetime_as<struct vdev_boot_header>(buffer);
+        const auto *ufs = std::start_lifetime_as<struct ufs_super_block>(buffer.data());
+        const auto *zfs = std::start_lifetime_as<struct vdev_boot_header>(buffer.data());
         /* Test UFS */
         if ((to_little_endian(ufs->fs_magic) == UFS_MAGIC || to_big_endian(ufs->fs_magic) == UFS_MAGIC ||
              to_little_endian(ufs->fs_magic) == UFS2_MAGIC || to_big_endian(ufs->fs_magic) == UFS2_MAGIC) &&
@@ -375,7 +388,7 @@ auto search_type_16(unsigned char *buffer, disk_t &disk, partition_t &partition,
     return 0;
 }
 
-auto search_type_64(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
+auto search_type_64(std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
 {
     if (verbose > 2)
     {
@@ -383,12 +396,12 @@ auto search_type_64(unsigned char *buffer, disk_t &disk, partition_t &partition,
                 partition.part_offset / disk.sector_size);
     }
     /* 32k offset */
-    if (disk.pread(disk, buffer, 3 * DEFAULT_SECTOR_SIZE, partition.part_offset + 63 * 512) !=
+    if (disk.pread(disk, buffer, partition.part_offset + 63 * 512) !=
         3 * DEFAULT_SECTOR_SIZE)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     {
-        const auto *jfs = std::start_lifetime_as<struct jfs_superblock>(buffer + 0x200);
+        const auto *jfs = std::start_lifetime_as<struct jfs_superblock>(&buffer[0x200]);
         /* Test JFS */
         if (memcmp(jfs->s_magic, "JFS1", 4) == 0 && recover_JFS(disk, jfs, partition, verbose, dump_ind) == 0)
             return 1;
@@ -397,19 +410,21 @@ auto search_type_64(unsigned char *buffer, disk_t &disk, partition_t &partition,
     return 0;
 }
 
-auto search_type_128(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
+auto search_type_128(std::span<std::byte, 11 * DEFAULT_SECTOR_SIZE> buffer,
+                     disk_t &disk, partition_t &partition, const int verbose,
+                     const bool dump_ind) -> int
 {
     if (verbose > 2)
     {
       log_trace("search_type_128 lba={}",
                 partition.part_offset / disk.sector_size);
     }
-    if (disk.pread(disk, buffer, 11 * DEFAULT_SECTOR_SIZE, partition.part_offset + 126 * 512) !=
+    if (disk.pread(disk, buffer, partition.part_offset + 126 * 512) !=
         11 * DEFAULT_SECTOR_SIZE)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     {
-        const unsigned char *buffer_1024 = buffer + 0x400;
+        const std::byte *buffer_1024 = &buffer[0x400];
         const auto *rfs = std::start_lifetime_as<struct reiserfs_super_block>(buffer_1024);
         const auto *rfs4 = std::start_lifetime_as<struct reiser4_master_sb>(buffer_1024);
         const auto *ufs = std::start_lifetime_as<struct ufs_super_block>(buffer_1024);
@@ -435,19 +450,21 @@ auto search_type_128(unsigned char *buffer, disk_t &disk, partition_t &partition
     return 0;
 }
 
-auto search_type_2048(unsigned char *buffer, disk_t &disk, partition_t &partition, const int verbose, const bool dump_ind) -> int
+auto search_type_2048(std::span<std::byte, 2 * DEFAULT_SECTOR_SIZE> buffer,
+                      disk_t &disk, partition_t &partition, const int verbose,
+                      const bool dump_ind) -> int
 {
     if (verbose > 2)
     {
       log_trace("search_type_2048 lba={}",
                 partition.part_offset / disk.sector_size);
     }
-    if (disk.pread(disk, buffer, 2 * DEFAULT_SECTOR_SIZE, partition.part_offset + 2048 * 512) !=
+    if (disk.pread(disk, buffer, partition.part_offset + 2048 * 512) !=
         2 * DEFAULT_SECTOR_SIZE)
         return -1;
 #ifndef DISABLED_FOR_FRAMAC
     {
-        const auto *sb_vmfs = std::start_lifetime_as<struct vmfs_volume>(buffer);
+        const auto *sb_vmfs = std::start_lifetime_as<struct vmfs_volume>(buffer.data());
         if (to_little_endian(sb_vmfs->magic) == 0xc001d00d && recover_VMFS(disk, sb_vmfs, partition, verbose, dump_ind) == 0)
             return 1;
     }

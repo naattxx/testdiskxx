@@ -60,9 +60,9 @@ static auto filewin32_getfilesize(HANDLE handle, const char *device) -> uint64_t
 static auto file_win32_description(disk_t &disk_car) -> std::string_view;
 static auto file_win32_description_short(disk_t &disk_car) -> std::string_view;
 static void file_win32_clean(disk_t &disk_car);
-static auto file_win32_pread(disk_t &disk_car, void *buf, const unsigned int count, const uint64_t offset) -> int;
-static auto file_win32_pwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int;
-static auto file_win32_nopwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int;
+static auto file_win32_pread(disk_t &disk_car, std::span<std::byte> buf, const uint64_t offset) -> int;
+static auto file_win32_pwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int;
+static auto file_win32_nopwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int;
 static auto file_win32_sync(disk_t &disk_car) -> int;
 static auto filewin32_setfilepointer(HANDLE handle, const char *device) -> uint64_t;
 
@@ -383,7 +383,7 @@ static auto file_win32_compute_sector_size(HANDLE handle) -> unsigned int
     return 0;
 }
 
-static auto file_win32_pread_aux(const disk_t &disk_car, void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_win32_pread_aux(disk_t &disk_car, std::span<std::byte> buf, const uint64_t offset) -> int
 {
     long int ret;
     HANDLE fd = ((const struct info_file_win32_struct *)disk_car.data)->handle;
@@ -397,7 +397,7 @@ static auto file_win32_pread_aux(const disk_t &disk_car, void *buf, const unsign
         FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, nullptr, dw,
                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, nullptr);
         log_error("file_win32_pread({},{},buffer,{}({}/{}/{})) seek err {}", (size_t)fd,
-                  (unsigned)(count / disk_car.sector_size), (long unsigned int)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.sector_size, (long unsigned int)(offset / disk_car.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (char *)lpMsgBuf);
         LocalFree(lpMsgBuf);
@@ -405,16 +405,16 @@ static auto file_win32_pread_aux(const disk_t &disk_car, void *buf, const unsign
     }
     {
         DWORD dwByteRead;
-        ret = ReadFile(fd, buf, count, &dwByteRead, nullptr);
+        ret = ReadFile(fd, buf.data(), buf.size(), &dwByteRead, nullptr);
         if (ret)
             ret = dwByteRead;
     }
-    if (ret != (signed)count)
+    if (ret != (signed)buf.size())
     {
         if (ret > 0 || offset < disk_car.disk_size)
         {
             log_error("file_win32_pread({},{},buffer,{}({}/{}/{})) read err: ", (size_t)fd,
-                      (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset),
                       offset2sector(disk_car, offset));
             if (ret < 0)
@@ -432,17 +432,17 @@ static auto file_win32_pread_aux(const disk_t &disk_car, void *buf, const unsign
                 log_error("Partial read");
         }
         if (ret > 0)
-            memset((char *)buf + ret, 0, count - ret);
+            memset(buf.data() + ret, 0, buf.size() - ret);
     }
     return ret;
 }
 
-static auto file_win32_pread(disk_t &disk_car, void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_win32_pread(disk_t &disk_car, std::span<std::byte> buf, const uint64_t offset) -> int
 {
-    return align_pread(&file_win32_pread_aux, disk_car, buf, count, offset);
+    return align_pread(&file_win32_pread_aux, disk_car, buf, offset);
 }
 
-static auto file_win32_pwrite_aux(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_win32_pwrite_aux(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int
 {
     long int ret;
     HANDLE fd = ((const struct info_file_win32_struct *)disk_car.data)->handle;
@@ -456,7 +456,7 @@ static auto file_win32_pwrite_aux(disk_t &disk_car, const void *buf, const unsig
         FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, nullptr, dw,
                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, nullptr);
         log_error("file_win32_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", (size_t)fd,
-                  (unsigned)(count / disk_car.sector_size), (long unsigned int)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.sector_size, (long unsigned int)(offset / disk_car.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (char *)lpMsgBuf);
         LocalFree(lpMsgBuf);
@@ -464,30 +464,30 @@ static auto file_win32_pwrite_aux(disk_t &disk_car, const void *buf, const unsig
     }
     {
         DWORD dwByteRead;
-        ret = WriteFile(fd, buf, count, &dwByteRead, nullptr);
+        ret = WriteFile(fd, buf.data(), buf.size(), &dwByteRead, nullptr);
         if (ret)
             ret = dwByteRead;
     }
     disk_car.write_used = true;
-    if (ret != (signed)count)
+    if (ret != (signed)buf.size())
     {
         log_error("file_win32_pwrite({},{},buffer,{}({}/{}/{})) write err", (size_t)fd,
-                  (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     }
     return ret;
 }
 
-static auto file_win32_pwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_win32_pwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int
 {
-    return align_pwrite(&file_win32_pread_aux, &file_win32_pwrite_aux, disk_car, buf, count, offset);
+    return align_pwrite(&file_win32_pread_aux, &file_win32_pwrite_aux, disk_car, buf, offset);
 }
 
-static auto file_win32_nopwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_win32_nopwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int
 {
     const auto *data = (const struct info_file_win32_struct *)disk_car.data;
     log_warning("file_win32_nopwrite({},{},buffer,{}({}/{}/{})) write refused", (size_t)data->handle,
-                (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                 offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     return -1;
 }

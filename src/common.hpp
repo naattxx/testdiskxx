@@ -1,6 +1,7 @@
 #pragma once
 #include <bit>
 #include <concepts>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <array>
@@ -800,8 +801,8 @@ struct disk_t
     auto is_hpa_or_dco() const noexcept -> unsigned int;
     std::string_view(*description)(disk_t &disk);
     std::string_view(*description_short)(disk_t &disk);
-    int (*pread)(disk_t &disk, void *buf, const unsigned int count, const uint64_t offset);
-    int (*pwrite)(disk_t &disk, const void *buf, const unsigned int count, const uint64_t offset);
+    int (*pread)(disk_t &disk, std::span<std::byte> buf, const uint64_t offset);
+    int (*pwrite)(disk_t &disk, std::span<const std::byte> buf, const uint64_t offset);
     int (*sync)(disk_t &disk);
     void (*clean)(disk_t &disk);
     const arch_fnct_t *arch;
@@ -812,8 +813,8 @@ struct disk_t
     uint64_t native_max{0};
     uint64_t dco{0};
     uint64_t offset{0}; /* offset to first sector, may be modified in the futur to handle broken raid */
-    std::vector<char> rbuffer;
-    std::vector<char> wbuffer;
+    std::vector<std::byte> rbuffer;
+    std::vector<std::byte> wbuffer;
     bool write_used {false};
     bool autodetect {false};
     TESTDISK_O access_mode;

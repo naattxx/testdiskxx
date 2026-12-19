@@ -21,9 +21,11 @@
  */
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include "exfat.hpp"
 #include "src/common.hpp"
 #include "src/log.hpp"
@@ -44,8 +46,8 @@ auto exfat_read_cluster(disk_t &disk, const partition_t &partition,
                         void *buffer, const unsigned int cluster) -> int
 {
   return disk.pread(
-      disk, buffer,
-      1u << static_cast<unsigned>(exfat_header->block_per_clus_bits + exfat_header->blocksize_bits),
+      disk, std::span(static_cast<std::byte*>(buffer),
+        1u << static_cast<unsigned>(exfat_header->block_per_clus_bits + exfat_header->blocksize_bits)),
       partition.part_offset + exfat_cluster_to_offset(exfat_header, cluster)
   );
 }
@@ -73,8 +75,10 @@ static void set_exFAT_info(partition_t &partition,
 auto check_exFAT(disk_t &disk, partition_t &partition) -> int
 {
   auto *super_block = new struct exfat_super_block;
-  if (disk.pread(disk, super_block, EXFAT_BS_SIZE, partition.part_offset) !=
-      EXFAT_BS_SIZE)
+  if (disk.pread(disk,
+                 std::span(reinterpret_cast<std::byte *>(super_block),
+                           EXFAT_BS_SIZE),
+                 partition.part_offset) != EXFAT_BS_SIZE)
   {
     delete super_block;
     return 1;

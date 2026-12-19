@@ -20,9 +20,11 @@
 
  */
 #include <config.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string_view>
 #include "iso.hpp"
 #include "iso9660.hpp"
@@ -55,7 +57,7 @@ auto check_ISO(disk_t &disk_car, partition_t &partition) -> int
 {
   auto *primary_descriptor = new struct iso_primary_descriptor;
   /*@ assert \valid(buffer + (0 .. ISO_PD_SIZE-1)); */
-  if (disk_car.pread(disk_car, primary_descriptor, ISO_PD_SIZE,
+  if (disk_car.pread(disk_car, std::span(reinterpret_cast<std::byte*>(primary_descriptor), ISO_PD_SIZE),
                      partition.part_offset + 64 * 512) != ISO_PD_SIZE)
   {
     delete primary_descriptor;

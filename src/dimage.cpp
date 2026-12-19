@@ -20,12 +20,15 @@
 
  */
 
+#include <array>
 #include <config.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <span>
 #include <string_view>
 #include <vector>
 #if __has_include(<sys/stat.h>)
@@ -63,13 +66,12 @@ static void disk_image_backward(int disk_dst, disk_t &disk,
                                 uint64_t dst_offset)
 {
   uint64_t src_offset;
-  std::vector<unsigned char> buffer(disk.sector_size);
+  std::vector<std::byte> buffer(disk.sector_size);
   for (src_offset = src_offset_end - disk.sector_size;
        src_offset > src_offset_start;
        src_offset -= disk.sector_size, dst_offset -= disk.sector_size)
   {
-    const ssize_t pread_res =
-        disk.pread(disk, buffer.data(), disk.sector_size, src_offset);
+    const ssize_t pread_res = disk.pread(disk, buffer, src_offset);
     if (std::cmp_not_equal(pread_res, disk.sector_size))
     {
       return;
@@ -105,7 +107,7 @@ auto disk_image(disk_t &disk, const partition_t &partition,
   const uint64_t src_offset_end = partition.part_offset + partition.part_size;
   const uint64_t offset_inc     = (src_offset_end - src_offset) / 10000;
   uint64_t src_offset_next      = src_offset;
-  auto *buffer          = new unsigned char[READ_SIZE];
+  std::array<std::byte, READ_SIZE> buffer;
   unsigned int readsize = READ_SIZE;
   int disk_dst;
 #ifdef HAVE_PWRITE
@@ -117,7 +119,6 @@ auto disk_image(disk_t &disk, const partition_t &partition,
                        O_CREAT | O_LARGEFILE | O_RDWR | O_BINARY, 0644)) < 0)
   {
     log_error("Can't create file {}.", image_dd.string());
-    delete[] buffer;
     return "Can't create file!";
   }
   src_offset_old = src_offset;
@@ -127,11 +128,11 @@ auto disk_image(disk_t &disk, const partition_t &partition,
     ssize_t pread_res;
     bool update = false;
     readsize   = std::min<uint64_t>(src_offset_end - src_offset, readsize);
-    pread_res  = disk.pread(disk, buffer, readsize, src_offset);
+    pread_res  = disk.pread(disk, std::span(buffer).first(readsize), src_offset);
     if (pread_res > 0)
     {
 #ifdef HAVE_PWRITE
-      if (use_pwrite && pwrite(disk_dst, buffer, pread_res, dst_offset) < 0)
+      if (use_pwrite && pwrite(disk_dst, buffer.data(), pread_res, dst_offset) < 0)
 #endif
       {
 #ifdef HAVE_PWRITE
@@ -142,7 +143,7 @@ auto disk_image(disk_t &disk, const partition_t &partition,
           ind_stop = 2;
           log_critical("disk_image lseek() failed: {}\n", strerror(errno));
         }
-        else if (write(disk_dst, buffer, pread_res) != pread_res)
+        else if (write(disk_dst, buffer.data(), pread_res) != pread_res)
         {
           log_critical("disk_image write() failed: {}\n", strerror(errno));
           ind_stop = 2;
@@ -180,7 +181,6 @@ auto disk_image(disk_t &disk, const partition_t &partition,
     }
   }
   close(disk_dst);
-  delete[] buffer;
   if (ind_stop == 2)
     return "No space left for the file image.";
   if (ind_stop || in_stop)

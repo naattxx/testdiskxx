@@ -19,6 +19,7 @@
     Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
  */
+#include <array>
 #include <config.h>
 
 #include <cstddef>
@@ -38,21 +39,18 @@ static void set_APFS_info(const nx_superblock_t *sb, partition_t &partition)
 
 auto check_APFS(disk_t &disk_car, partition_t &partition) -> int
 {
-  auto *buffer   = new unsigned char[APFS_SUPERBLOCK_SIZE];
-  const auto *sb = reinterpret_cast<const nx_superblock_t *>(buffer);
-  if (disk_car.pread(disk_car, buffer, APFS_SUPERBLOCK_SIZE,
-                     partition.part_offset) != APFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, APFS_SUPERBLOCK_SIZE> buffer;
+  const auto *sb = reinterpret_cast<const nx_superblock_t *>(buffer.data());
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      APFS_SUPERBLOCK_SIZE)
   {
-    delete[] buffer;
     return 1;
   }
   if (test_APFS(sb, partition) != 0)
   {
-    delete[] buffer;
     return 1;
   }
   set_APFS_info(sb, partition);
-  delete[] buffer;
   return 0;
 }
 

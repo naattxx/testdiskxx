@@ -26,6 +26,7 @@
 #include <cstring>
 
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 #include "src/common.hpp"
@@ -85,7 +86,10 @@ auto find_sectors_per_cluster(disk_t &disk_car, const partition_t &partition,
       ind_stop |= check_enter_key_or_s(stdscr);
     }
 #endif
-    if (std::cmp_equal(disk_car.pread(disk_car, buffer.data(), disk_car.sector_size,
+    if (std::cmp_equal(disk_car.pread(disk_car,
+                                      std::as_writable_bytes(std::span(
+                                          buffer.data(), disk_car.sector_size
+                                      )),
                                       partition.part_offset + offset),
                        disk_car.sector_size) &&
         (buffer[0] == '.' && is_fat_directory(buffer.data())))

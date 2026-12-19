@@ -20,6 +20,7 @@
 
  */
 
+#include <cstddef>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -167,12 +168,12 @@ static auto read_part_humax(disk_t &disk_car, const int verbose,
   /*@ assert valid_list_part(new_list_part); */
   if (disk_car.sector_size < DEFAULT_SECTOR_SIZE)
     return new_list_part;
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.sector_size);
   screen_buffer_reset();
   humaxlabel = std::start_lifetime_as<struct humaxlabel>(buffer.data());
   p32        = reinterpret_cast<uint32_t *>(buffer.data());
-  if (disk_car.pread(disk_car, buffer.data(), DEFAULT_SECTOR_SIZE,
-                     static_cast<uint64_t>(0)) != DEFAULT_SECTOR_SIZE)
+  if (disk_car.pread(disk_car, buffer, static_cast<uint64_t>(0)) !=
+      static_cast<signed>(disk_car.sector_size))
   {
     screen_buffer_add(msg_PART_RD_ERR);
     return new_list_part;

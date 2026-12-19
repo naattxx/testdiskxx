@@ -57,9 +57,8 @@ static void set_rfs4_info(const struct reiser4_master_sb *sb4,
 auto check_rfs(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, REISERFS_SUPER_BLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), REISERFS_SUPER_BLOCK_SIZE,
-                     partition.part_offset + 128 * 512) !=
+  std::array<std::byte, REISERFS_SUPER_BLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 128 * 512) !=
       REISERFS_SUPER_BLOCK_SIZE) /* 64k offset */
   {
     return 1;

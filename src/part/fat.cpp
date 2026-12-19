@@ -23,6 +23,7 @@
 #include <config.h>
 
 #include <cctype>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +32,7 @@
 #include <format>
 #include <memory>
 #include <source_location>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -92,7 +94,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
     std::vector<unsigned char> buffer(cluster_size);
     if (std::cmp_not_equal(
             disk_car.pread(
-                disk_car, buffer.data(), cluster_size,
+                disk_car, std::as_writable_bytes(std::span(buffer)),
                 partition.part_offset +
                     (to_little_endian(fat_header->reserved) +
                      fat_header->fats * to_little_endian(fat_header->fat32_length) +
@@ -343,9 +345,9 @@ auto log_fat2_info(const struct fat_boot_sector *fh1,
 auto check_FAT(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::vector<unsigned char> buffer(3 * disk_car.sector_size);
+  std::vector<std::byte> buffer(3 * disk_car.sector_size);
   if (static_cast<unsigned>(disk_car.pread(
-          disk_car, buffer.data(), 3 * disk_car.sector_size, partition.part_offset
+          disk_car, buffer, partition.part_offset
       )) != 3 * disk_car.sector_size)
   {
 #ifndef DISABLED_FOR_FRAMAC
@@ -391,11 +393,11 @@ static auto get_next_cluster_fat12(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  std::vector<unsigned char> buffer(2 * disk.sector_size);
+  std::vector<std::byte> buffer(2 * disk.sector_size);
   offset_s     = (cluster + cluster / 2) / disk.sector_size;
   offset_o     = (cluster + cluster / 2) % disk.sector_size;
   if (static_cast<unsigned>(disk.pread(
-          disk, buffer.data(), 2 * disk.sector_size,
+          disk, buffer,
           partition.part_offset +
               static_cast<uint64_t>(offset + offset_s) * disk.sector_size
       )) != 2 * disk.sector_size)
@@ -427,11 +429,11 @@ static auto get_next_cluster_fat16(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  auto *buffer    = new unsigned char[disk.sector_size];
-  const auto *p16 = reinterpret_cast<const uint16_t *>(buffer);
+  std::vector<std::byte> buffer(disk.sector_size);
+  const auto *p16 = reinterpret_cast<const uint16_t *>(buffer.data());
   offset_s        = cluster / (disk.sector_size / 2);
   offset_o        = cluster % (disk.sector_size / 2);
-  if (std::cmp_not_equal(disk.pread(disk, buffer, disk.sector_size,
+  if (std::cmp_not_equal(disk.pread(disk, buffer,
                                     partition.part_offset +
                                         static_cast<uint64_t>(offset +
                                                               offset_s) *
@@ -441,11 +443,9 @@ static auto get_next_cluster_fat16(disk_t &disk, const partition_t &partition,
 #ifndef DISABLED_FOR_FRAMAC
     log_error("get_next_cluster_fat16 read error\n");
 #endif
-    delete[] buffer;
     return 0;
   }
   next_cluster = to_little_endian(p16[offset_o]);
-  delete[] buffer;
   return next_cluster;
 }
 
@@ -464,11 +464,11 @@ static auto get_next_cluster_fat32(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  auto *buffer    = new unsigned char[disk.sector_size];
-  const auto *p32 = reinterpret_cast<const uint32_t *>(buffer);
+  std::vector<std::byte> buffer(disk.sector_size);
+  const auto *p32 = reinterpret_cast<const uint32_t *>(buffer.data());
   offset_s        = cluster / (disk.sector_size / 4);
   offset_o        = cluster % (disk.sector_size / 4);
-  if (std::cmp_not_equal(disk.pread(disk, buffer, disk.sector_size,
+  if (std::cmp_not_equal(disk.pread(disk, buffer,
                                     partition.part_offset +
                                         static_cast<uint64_t>(offset +
                                                               offset_s) *
@@ -478,7 +478,6 @@ static auto get_next_cluster_fat32(disk_t &disk, const partition_t &partition,
 #ifndef DISABLED_FOR_FRAMAC
     log_error("get_next_cluster_fat32 read error\n");
 #endif
-    delete[] buffer;
     return 0;
   }
   /* FAT32 used 28 bits, the 4 high bits are reserved
@@ -487,7 +486,6 @@ static auto get_next_cluster_fat32(disk_t &disk, const partition_t &partition,
    * 0x0FFFFFF8+: EOC End of cluster
    * */
   next_cluster = to_little_endian(p32[offset_o]) & 0xFFFFFFFu;
-  delete[] buffer;
   return next_cluster;
 }
 
@@ -522,7 +520,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
   const unsigned int buffer_size =
       (upart_type == UP_FAT12 ? 2 * disk_car.sector_size
                               : disk_car.sector_size);
-  std::vector<unsigned char> buffer(buffer_size);
+  std::vector<std::byte> buffer(buffer_size);
   /* Offset can be offset to FAT1 or to FAT2 */
   /*  log_trace("set_next_cluster(upart_type={},offset={},cluster={},next_cluster={})\n",upart_type,offset,cluster,next_cluster);
    */
@@ -547,7 +545,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
 #endif
     return 1;
   }
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(), buffer_size,
+  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                         partition.part_offset +
                                             static_cast<uint64_t>(offset +
                                                                   offset_s) *
@@ -589,7 +587,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
   default: /* Avoid compiler warning */
     break;
   }
-  if (std::cmp_not_equal(disk_car.pwrite(disk_car, buffer.data(), buffer_size,
+  if (std::cmp_not_equal(disk_car.pwrite(disk_car, buffer,
                                          partition.part_offset +
                                              static_cast<uint64_t>(offset +
                                                                    offset_s) *
@@ -613,7 +611,7 @@ auto fat32_get_prev_cluster(disk_t &disk_car, const partition_t &partition,
   uint64_t hd_offset = partition.part_offset +
                        static_cast<uint64_t>(fat_offset) * disk_car.sector_size;
   unsigned int prev_cluster;
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.sector_size);
   p32          = reinterpret_cast<const uint32_t *>(buffer.data());
 
   for (prev_cluster = 2; prev_cluster <= no_of_cluster + 1; prev_cluster++)
@@ -621,8 +619,7 @@ auto fat32_get_prev_cluster(disk_t &disk_car, const partition_t &partition,
     const unsigned int offset_o = prev_cluster % (disk_car.sector_size / 4);
     if ((offset_o == 0) || (prev_cluster == 2))
     {
-      if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(),
-                                            disk_car.sector_size, hd_offset),
+      if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, hd_offset),
                              disk_car.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1050,10 +1047,10 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
   unsigned int reste;
   uint64_t hd_offset;
   uint64_t hd_offset2;
-  unsigned char *buffer;
-  unsigned char *buffer2;
-  buffer     = new unsigned char[16 * disk.sector_size];
-  buffer2    = new unsigned char[16 * disk.sector_size];
+  std::byte *buffer;
+  std::byte *buffer2;
+  buffer     = new std::byte[16 * disk.sector_size];
+  buffer2    = new std::byte[16 * disk.sector_size];
   hd_offset  = partition.part_offset +
                static_cast<uint64_t>(sect_res) * disk.sector_size;
   hd_offset2 = hd_offset + static_cast<uint64_t>(fat_size) * disk.sector_size;
@@ -1064,7 +1061,7 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
     const unsigned int read_size =
         (reste > 16 * disk.sector_size ? 16 * disk.sector_size : reste);
     reste -= read_size;
-    if (std::cmp_not_equal(disk.pread(disk, buffer, read_size, hd_offset),
+    if (std::cmp_not_equal(disk.pread(disk, std::span(buffer, read_size), hd_offset),
                            read_size))
     {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1074,7 +1071,7 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
       delete[] buffer;
       return 1;
     }
-    if (std::cmp_not_equal(disk.pread(disk, buffer2, read_size, hd_offset2),
+    if (std::cmp_not_equal(disk.pread(disk, std::span(buffer2, read_size), hd_offset2),
                            read_size))
     {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1285,9 +1282,8 @@ static auto test_OS2MB(const disk_t &disk,
 
 auto check_OS2MB(disk_t &disk, partition_t &partition, const int verbose) -> int
 {
-  std::vector<unsigned char> buffer(disk.sector_size);
-  if (std::cmp_not_equal(disk.pread(disk, buffer.data(), disk.sector_size,
-                                    partition.part_offset),
+  std::vector<std::byte> buffer(disk.sector_size);
+  if (std::cmp_not_equal(disk.pread(disk, buffer, partition.part_offset),
                          disk.sector_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1427,15 +1423,14 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
                      const unsigned int no_of_cluster, unsigned int *next_free,
                      unsigned int *free_count) -> int
 {
-  unsigned char *buffer;
   const uint32_t *p32;
   unsigned int prev_cluster;
   uint64_t hd_offset = partition.part_offset +
                        static_cast<uint64_t>(fat_offset) * disk_car.sector_size;
-  buffer             = new unsigned char[disk_car.sector_size];
-  p32                = reinterpret_cast<const uint32_t *>(buffer);
-  *next_free         = 0;
-  *free_count        = 0;
+  std::vector<std::byte> buffer(disk_car.sector_size);
+  p32         = reinterpret_cast<const uint32_t *>(buffer.data());
+  *next_free  = 0;
+  *free_count = 0;
   for (prev_cluster = 2; prev_cluster <= no_of_cluster + 1; prev_cluster++)
   {
     unsigned long int cluster;
@@ -1443,8 +1438,7 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
     offset_o = prev_cluster % (disk_car.sector_size / 4);
     if ((offset_o == 0) || (prev_cluster == 2))
     {
-      if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
-                                            disk_car.sector_size, hd_offset),
+      if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, hd_offset),
                              disk_car.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1467,7 +1461,6 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
 #ifndef DISABLED_FOR_FRAMAC
   log_info("next_free {}, free_count {}", *next_free, *free_count);
 #endif
-  delete[] buffer;
   return 0;
 }
 

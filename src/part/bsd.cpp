@@ -21,6 +21,7 @@
  */
 
 #include <array>
+#include <cstddef>
 #include <cstdlib>
 #include <memory>
 
@@ -115,8 +116,8 @@ static auto test_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
 auto check_BSD(disk_t &disk_car, partition_t &partition, const int verbose,
                const unsigned int max_partitions) -> int
 {
-  std::array<unsigned char, BSD_DISKLABEL_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), BSD_DISKLABEL_SIZE,
+  std::array<std::byte, BSD_DISKLABEL_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer,
                      partition.part_offset + 0x200) != BSD_DISKLABEL_SIZE)
   {
     return 1;

@@ -21,6 +21,7 @@
  */
 #include <array>
 #include <config.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -56,9 +57,9 @@ static auto test_ZFS(const disk_t &disk, const struct vdev_boot_header *sb,
 
 auto check_ZFS(disk_t &disk, partition_t &partition) -> int
 {
-  std::array<unsigned char, DEFAULT_SECTOR_SIZE> buffer;
-  if (disk.pread(disk, buffer.data(), DEFAULT_SECTOR_SIZE,
-                 partition.part_offset + 0x2000) != DEFAULT_SECTOR_SIZE)
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
+  if (disk.pread(disk, buffer, partition.part_offset + 0x2000) !=
+      DEFAULT_SECTOR_SIZE)
   {
     return 1;
   }

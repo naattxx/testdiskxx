@@ -21,7 +21,9 @@
  */
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <iostream>
+#include <span>
 #include <string_view>
 #include <utility>
 #ifndef DISABLED_FOR_FRAMAC
@@ -38,7 +40,7 @@ constexpr unsigned int CACHE_DEFAULT_SIZE = 64 * 512;
 
 struct cache_buffer_struct
 {
-    unsigned char *buffer;
+    std::byte *buffer;
     unsigned int buffer_size;
     unsigned int cache_size;
     uint64_t cache_offset;
@@ -63,15 +65,15 @@ struct cache_struct
 /*@
   @ requires \valid(disk_car);
   @ requires valid_disk(disk_car);
-  @ requires \valid((char *)buffer + (0 .. count-1));
-  @ requires separation: \separated(disk_car, (char *)buffer + (0 .. count-1));
+  @ requires \valid(buffer.data() + (0 .. buffer.size()-1));
+  @ requires separation: \separated(disk_car, buffer.daat() + (0 .. buffer.size()-1));
   @*/
-static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int count, const uint64_t offset,
+static auto cache_pread_aux(disk_t &disk_car, const std::span<std::byte> &buffer, const uint64_t offset,
                            const unsigned int read_ahead) -> int
 {
     auto *data = static_cast<struct cache_struct *>(disk_car.data);
 #ifdef DEBUG_CACHE
-    log_info("cache_pread(buffer, count={}, offset={}, read_ahead={})", count, (long long unsigned)offset,
+    log_info("cache_pread(buffer, count={}, offset={}, read_ahead={})", buffer.size(), (long long unsigned)offset,
              read_ahead);
     data->nbr_fnct_call++;
 #endif
@@ -88,15 +90,15 @@ static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int c
             {
                 const unsigned int data_available = cache->cache_size + cache->cache_offset - offset;
                 const int res = cache->cache_status + cache->cache_offset - offset;
-                if (count <= data_available)
+                if (buffer.size() <= data_available)
                 {
 #ifdef DEBUG_CACHE
                     log_info("cache use {:5} count={}, coffset={}, cstatus={}", cache_buffer_nbr, cache->cache_size,
                              (long long unsigned)cache->cache_offset, cache->cache_status);
-                    data->nbr_fnct_sect += count;
+                    data->nbr_fnct_sect += buffer.size();
 #endif
-                    memcpy(buffer, cache->buffer + offset - cache->cache_offset, count);
-                    return (std::cmp_less(res ,count) ? res : static_cast<signed>(count));
+                    memcpy(buffer.data(), cache->buffer + offset - cache->cache_offset, buffer.size());
+                    return (std::cmp_less(res ,buffer.size()) ? res : static_cast<signed>(buffer.size()));
                 }
 
 #ifdef DEBUG_CACHE
@@ -108,23 +110,20 @@ static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int c
                 );
                 data->nbr_fnct_sect += data_available;
 #endif
-                memcpy(buffer, cache->buffer + offset - cache->cache_offset,
+                memcpy(buffer.data(), cache->buffer + offset - cache->cache_offset,
                        data_available);
                 return res +
-                       cache_pread_aux(disk_car,
-                                       static_cast<unsigned char *>(buffer) +
-                                           data_available,
-                                       count - data_available,
+                       cache_pread_aux(disk_car, buffer.subspan(data_available),
                                        offset + data_available, read_ahead);
             }
         }
     }
     {
         struct cache_buffer_struct *cache;
-        const unsigned int count_new = (read_ahead != 0 && count < data->cache_size_min &&
+        const unsigned int count_new = (read_ahead != 0 && buffer.size() < data->cache_size_min &&
                                                 (offset + data->cache_size_min < data->disk_car.disk_real_size)
                                             ? data->cache_size_min
-                                            : count);
+                                            : buffer.size());
         data->cache_buffer_nbr = (data->cache_buffer_nbr + 1) % CACHE_BUFFER_NBR;
         cache = &data->cache[data->cache_buffer_nbr];
         if (cache->buffer_size < count_new)
@@ -135,29 +134,32 @@ static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int c
         if (cache->buffer == nullptr)
         { /* Allocate buffer */
             cache->buffer_size = (count_new < CACHE_DEFAULT_SIZE ? CACHE_DEFAULT_SIZE : count_new);
-            cache->buffer = new unsigned char[cache->buffer_size];
+            cache->buffer = new std::byte[cache->buffer_size];
         }
         cache->cache_size = count_new;
         cache->cache_offset = offset;
-        cache->cache_status = data->disk_car.pread(data->disk_car, cache->buffer, count_new, offset);
+        cache->cache_status = data->disk_car.pread(
+            data->disk_car,
+            std::as_writable_bytes(std::span(cache->buffer, count_new)), offset
+        );
 #ifdef DEBUG_CACHE
-        data->nbr_fnct_sect += count;
+        data->nbr_fnct_sect += buffer.size();
         data->nbr_pread_call++;
         data->nbr_pread_sect += count_new;
         log_info("cache PREAD(buffer[{}], count={}, count_new={}, offset={}, cstatus={})", data->cache_buffer_nbr,
-                 count, count_new, (long long unsigned)offset, cache->cache_status);
+                 buffer.size(), count_new, (long long unsigned)offset, cache->cache_status);
 #endif
-        if (std::cmp_greater_equal(cache->cache_status ,count))
+        if (std::cmp_greater_equal(cache->cache_status ,buffer.size()))
         {
             data->last_io_error_nbr = 0;
-            memcpy(buffer, cache->buffer, count);
-            return count;
+            memcpy(buffer.data(), cache->buffer, buffer.size());
+            return buffer.size();
         }
         /* Read failure */
         data->last_io_error_nbr++;
         if (count_new <= disk_car.sector_size || disk_car.sector_size <= 0 || data->last_io_error_nbr > 1)
         {
-            memcpy(buffer, cache->buffer, count);
+            memcpy(buffer.data(), cache->buffer, buffer.size());
             return cache->cache_status;
         }
         /* Free the existing cache */
@@ -165,17 +167,16 @@ static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int c
         /* split the read sector by sector */
         {
             unsigned int off;
-            memset(buffer, 0, count);
-            for (off = 0; off < count; off += disk_car.sector_size)
+            memset(buffer.data(), 0, buffer.size());
+            for (off = 0; off < buffer.size(); off += disk_car.sector_size)
             {
-                if (cache_pread_aux(disk_car, static_cast<unsigned char *>(buffer) + off,
-                                    (disk_car.sector_size < count - off ? disk_car.sector_size : count - off),
+                if (cache_pread_aux(disk_car, buffer.subspan(off).first(disk_car.sector_size),
                                     offset + off, 0) <= 0)
                 {
                     return off;
                 }
             }
-            return count;
+            return buffer.size();
         }
     }
 }
@@ -183,23 +184,23 @@ static auto cache_pread_aux(disk_t &disk_car, void *buffer, const unsigned int c
 /*@
   @ requires \valid(disk_car);
   @ requires valid_disk(disk_car);
-  @ requires \valid((char *)buffer + (0 .. count-1));
-  @ requires separation: \separated(disk_car, (char *)buffer + (0 .. count-1));
+  @ requires \valid(buffer.data() + (0 .. buffer.size()-1));
+  @ requires separation: \separated(disk_car, buffer.data() + (0 .. buffer.size()-1));
   @*/
-static auto cache_pread(disk_t &disk_car, void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto cache_pread(disk_t &disk_car, std::span<std::byte> buffer, const uint64_t offset) -> int
 {
     const auto *data = static_cast<const struct cache_struct *>(disk_car.data);
-    return cache_pread_aux(disk_car, buffer, count, offset, (data->last_io_error_nbr == 0));
+    return cache_pread_aux(disk_car, buffer, offset, (data->last_io_error_nbr == 0));
 }
 
 /*@
   @ requires \valid(disk_car);
   @ requires valid_disk(disk_car);
-  @ requires \valid_read((char *)buffer + (0 .. count-1));
-  @ requires separation: \separated(disk_car, (const char *)buffer + (0 .. count-1));
+  @ requires \valid_read(buffer.data() + (0 .. buffer.size()-1));
+  @ requires separation: \separated(disk_car, buffer.data() + (0 .. buffer.size()-1));
   @ decreases 0;
   @*/
-static auto cache_pwrite(disk_t &disk_car, const void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto cache_pwrite(disk_t &disk_car, std::span<const std::byte> buffer, const uint64_t offset) -> int
 {
     auto *data = static_cast<struct cache_struct *>(disk_car.data);
     unsigned int i;
@@ -207,14 +208,14 @@ static auto cache_pwrite(disk_t &disk_car, const void *buffer, const unsigned in
     {
         struct cache_buffer_struct *cache = &data->cache[i];
         if (cache->cache_offset + cache->cache_size - 1 >= offset &&
-            offset + count - 1 >= cache->cache_offset)
+            offset + buffer.size() - 1 >= cache->cache_offset)
         {
             /* Discard the cache */
             cache->cache_size = 0;
         }
     }
     disk_car.write_used = true;
-    return data->disk_car.pwrite(data->disk_car, buffer, count, offset);
+    return data->disk_car.pwrite(data->disk_car, buffer, offset);
 }
 
 /*@

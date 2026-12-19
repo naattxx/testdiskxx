@@ -21,6 +21,7 @@
  */
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <string_view>
 #include <tuple>
@@ -162,11 +163,11 @@ static auto get_part_type_xbox(const partition_t &partition) -> unsigned int
 static auto read_part_xbox(disk_t &disk_car, const int verbose,
                            const int saveheader) -> list_part_t
 {
-  unsigned char buffer[0x800];
+  std::array<std::byte, 0x800> buffer;
   list_part_t new_list_part;
   /*@ assert valid_list_part(new_list_part); */
   screen_buffer_reset();
-  if (disk_car.pread(disk_car, &buffer, sizeof(buffer), 0) != sizeof(buffer))
+  if (disk_car.pread(disk_car, buffer, 0) != sizeof(buffer))
     return new_list_part;
   {
     uint64_t offsets[] = {

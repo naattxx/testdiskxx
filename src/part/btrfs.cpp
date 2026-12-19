@@ -51,8 +51,8 @@ static void set_btrfs_info(const struct btrfs_super_block *sb,
 
 auto check_btrfs(disk_t &disk_car, partition_t &partition) -> int
 {
-  std::array<unsigned char, BTRFS_SUPER_INFO_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), BTRFS_SUPER_INFO_SIZE,
+  std::array<std::byte, BTRFS_SUPER_INFO_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer,
                      partition.part_offset + BTRFS_SUPER_INFO_OFFSET) !=
       BTRFS_SUPER_INFO_SIZE)
   {

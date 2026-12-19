@@ -21,7 +21,9 @@
  */
 #include <algorithm>
 #include <cerrno>
+#include <cstddef>
 #include <list>
+#include <span>
 #include <utility>
 #include <cstdio>
 #include <cstdlib>
@@ -50,11 +52,11 @@ struct info_io_redir
 /*@
   @ requires \valid(disk_car);
   @ requires valid_disk(disk_car);
-  @ requires \valid((char *)buffer + (0 .. count-1));
-  @ requires separation: \separated(disk_car, (char *)buffer + (0 .. count-1));
+  @ requires \valid(buffer.data() + (0 .. buffer.size()-1));
+  @ requires separation: \separated(disk_car, buffer.data() + (0 .. buffer.size()-1));
   @ decreases 0;
   @*/
-static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int count, const uint64_t offset) -> int;
+static auto io_redir_pread(disk_t &disk_car, std::span<std::byte> buffer, const uint64_t offset) -> int;
 
 /*@
   @ requires \valid(disk_car);
@@ -138,17 +140,17 @@ auto io_redir_del_redir(disk_t &disk_car, uint64_t org_offset) -> int
     }
 }
 
-static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto io_redir_pread(disk_t &disk_car, std::span<std::byte> buffer, const uint64_t offset) -> int
 {
     auto *data = static_cast<struct info_io_redir *>(disk_car.data);
     uint64_t current_offset = offset;
-    unsigned int current_count = count;
+    unsigned int count = buffer.size();
 #ifdef DEBUG_IO_REDIR
     log_trace("io_redir_pread: count={} offset={}", count, (long long unsigned)offset);
 #endif
-    while (current_count != 0)
+    while (!buffer.empty())
     {
-        unsigned int read_size;
+        size_t read_size;
         int res = 0;
         auto current_redir = std::ranges::find_if_not(
             data->list_redir, [&](redir_t &redir) -> bool {
@@ -165,19 +167,18 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_pread: read {} bytes before redirection\n", read_size);
 #endif
-                res = data->disk_car.pread(data->disk_car, buffer, read_size, current_offset);
-                current_count -= read_size;
+                res = data->disk_car.pread(data->disk_car, buffer.first(read_size), current_offset);
                 current_offset += read_size;
-                buffer = static_cast<unsigned char *>(buffer) + read_size;
+                buffer = buffer.subspan(read_size);
             }
             /* Redirection */
-            read_size = (current_count > current_redir->size ? current_redir->size : current_count);
+            read_size = std::min<size_t>(buffer.size(), current_redir->size);
             if (current_redir->mem != nullptr)
             {
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_pread: copy {} bytes from memory\n", read_size);
 #endif
-                memcpy(buffer, static_cast<const unsigned char *>(current_redir->mem) + current_offset - current_redir->org_offset,
+                memcpy(buffer.data(), static_cast<const unsigned char *>(current_redir->mem) + current_offset - current_redir->org_offset,
                        read_size);
                 res = read_size;
             }
@@ -186,24 +187,23 @@ static auto io_redir_pread(disk_t &disk_car, void *buffer, const unsigned int co
 #ifdef DEBUG_IO_REDIR
                 log_trace("io_redir_pread: read {} from another position\n", read_size);
 #endif
-                res = data->disk_car.pread(data->disk_car, buffer, read_size,
+                res = data->disk_car.pread(data->disk_car, buffer.first(read_size),
                                             current_redir->new_offset + current_offset - current_redir->org_offset);
                 ;
             }
         }
         else
         {
-            read_size = current_count;
+            read_size = buffer.size();
 #ifdef DEBUG_IO_REDIR
             log_trace("io_redir_pread: normal read of {} bytes\n", read_size);
 #endif
-            res = data->disk_car.pread(data->disk_car, buffer, read_size, current_offset);
+            res = data->disk_car.pread(data->disk_car, buffer.first(read_size), current_offset);
         }
         if (std::cmp_not_equal(res, read_size))
             return res;
-        current_count -= read_size;
         current_offset += read_size;
-        buffer = static_cast<unsigned char *>(buffer) + read_size;
+        buffer = buffer.subspan(read_size);
     }
     return count;
 }

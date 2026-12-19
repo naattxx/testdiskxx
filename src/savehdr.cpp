@@ -29,6 +29,7 @@
 #include <ios>
 #include <optional>
 #include <print>
+#include <span>
 #include <utility>
 #if __has_include(<sys/time.h>)
 #include <sys/time.h>
@@ -66,8 +67,11 @@ auto save_header(disk_t &disk_car, const partition_t &partition, const int verbo
       return -1;
     }
     char buffer[256 * DEFAULT_SECTOR_SIZE] {};
-    if (disk_car.pread(disk_car, buffer, 256 * DEFAULT_SECTOR_SIZE, partition.part_offset) !=
-                        256 * DEFAULT_SECTOR_SIZE)
+    if (disk_car.pread(disk_car,
+                       std::as_writable_bytes(
+                           std::span(buffer, 256 * DEFAULT_SECTOR_SIZE)
+                       ),
+                       partition.part_offset) != 256 * DEFAULT_SECTOR_SIZE)
       return -1;
     try
     {

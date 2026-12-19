@@ -77,9 +77,9 @@ static auto test_JFS(const disk_t &disk_car, const struct jfs_superblock *sb,
 
 auto check_JFS(disk_t &disk_car, partition_t &partition) -> int
 {
-  std::array<unsigned char, JFS_SUPERBLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), JFS_SUPERBLOCK_SIZE,
-                     partition.part_offset + 64 * 512) != JFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, JFS_SUPERBLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 64 * 512) !=
+      JFS_SUPERBLOCK_SIZE)
   {
     return 1;
   }

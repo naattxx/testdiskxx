@@ -21,9 +21,11 @@
  */
 #include "src/dir_common.hpp"
 #include <config.h>
+#include <cstddef>
 #include <expected>
 #include <fstream>
 #include <ios>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -186,10 +188,11 @@ static auto my_read_blk64(io_channel channel, unsigned long long block,
       my_data->partition.fsname, block, count, buf
   );
 #endif
-  if (my_data->disk_car.pread(my_data->disk_car, buf, size,
-                               my_data->partition.part_offset +
-                                   static_cast<uint64_t>(block) *
-                                       channel->block_size) != size)
+  if (my_data->disk_car.pread(
+          my_data->disk_car, std::span(static_cast<std::byte *>(buf), size),
+          my_data->partition.part_offset +
+              static_cast<uint64_t>(block) * channel->block_size
+      ) != size)
     return 1;
 #ifdef DEBUG_EXT2
   log_info("my_read_blk done\n");
@@ -211,7 +214,9 @@ static auto my_write_blk64(io_channel channel, unsigned long long block,
   {
     const auto *my_data = reinterpret_cast<const my_data_t *>(channel);
     if (my_data->disk_car.pwrite(
-            my_data->disk_car, buf, count * channel->block_size,
+            my_data->disk_car,
+            std::span(static_cast<const std::byte *>(buf),
+                      count * channel->block_size),
             my_data->partition.part_offset +
                 static_cast<uint64_t>(block) * channel->block_size
         ) != count * channel->block_size)

@@ -21,10 +21,12 @@
  */
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <span>
 #include "hfsp.hpp"
 #include "src/common.hpp"
 #include "src/fnctdsk.hpp"
@@ -49,21 +51,27 @@ static void set_HFSP_info(partition_t &partition, const struct hfsp_vh *vh)
 auto check_HFSP(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  struct hfsp_vh buffer;
-  if (disk_car.pread(disk_car, &buffer, HFSP_BOOT_SECTOR_SIZE,
-                     partition.part_offset + 0x400) != HFSP_BOOT_SECTOR_SIZE)
+  struct hfsp_vh volume_header;
+  static_assert(sizeof(struct hfsp_vh) == HFSP_BOOT_SECTOR_SIZE);
+  std::span<std::byte, HFSP_BOOT_SECTOR_SIZE> buffer(
+      std::start_lifetime_as_array<std::byte>(&volume_header,
+                                              HFSP_BOOT_SECTOR_SIZE),
+      HFSP_BOOT_SECTOR_SIZE
+  );
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x400) !=
+      HFSP_BOOT_SECTOR_SIZE)
   {
     return 1;
   }
-  if (test_HFSP(disk_car, &buffer, partition, verbose, false) != 0)
+  if (test_HFSP(disk_car, &volume_header, partition, verbose, false) != 0)
   {
     return 1;
   }
-  set_HFSP_info(partition, &buffer);
-  if (disk_car.pread(disk_car, &buffer, HFSP_BOOT_SECTOR_SIZE,
+  set_HFSP_info(partition, &volume_header);
+  if (disk_car.pread(disk_car, buffer,
                      partition.part_offset + partition.part_size - 0x400) ==
           HFSP_BOOT_SECTOR_SIZE &&
-      test_HFSP(disk_car, &buffer, partition, verbose, false) == 0)
+      test_HFSP(disk_car, &volume_header, partition, verbose, false) == 0)
   {
     partition.info += " + Backup";
   }
@@ -93,12 +101,17 @@ auto recover_HFSP(disk_t &disk_car, const struct hfsp_vh *vh,
   set_HFSP_info(partition, vh);
   if (backup == 0)
   {
-    struct hfsp_vh buffer;
-    if (disk_car.pread(disk_car, &buffer, HFSP_BOOT_SECTOR_SIZE,
+    struct hfsp_vh volume_header;
+    static_assert(sizeof(struct hfsp_vh) == HFSP_BOOT_SECTOR_SIZE);
+    std::span<std::byte, HFSP_BOOT_SECTOR_SIZE> buffer(
+        std::start_lifetime_as_array<std::byte>(&volume_header,
+                                                HFSP_BOOT_SECTOR_SIZE),
+        HFSP_BOOT_SECTOR_SIZE
+    );
+    if (disk_car.pread(disk_car, buffer,
                        partition.part_offset + partition.part_size - 0x400) ==
             HFSP_BOOT_SECTOR_SIZE &&
-        test_HFSP(disk_car, &buffer,
-                  partition, verbose, false) == 0)
+        test_HFSP(disk_car, &volume_header, partition, verbose, false) == 0)
     {
       partition.info += " + Backup";
     }

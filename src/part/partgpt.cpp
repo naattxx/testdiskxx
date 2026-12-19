@@ -21,6 +21,7 @@
  */
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -225,10 +226,9 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
   uint32_t gpt_entries_size;
   uint64_t gpt_entries_offset;
 
-  gpt = std::start_lifetime_as<struct gpt_hdr>(
-      new unsigned char[disk_car.sector_size]
-  );
-  if (std::cmp_not_equal(disk_car.pread(disk_car, gpt, disk_car.sector_size,
+  auto *buffer = new std::byte[disk_car.sector_size];
+  gpt          = std::start_lifetime_as<struct gpt_hdr>(buffer);
+  if (std::cmp_not_equal(disk_car.pread(disk_car, std::span(buffer, disk_car.sector_size),
                                         hdr_lba * disk_car.sector_size),
                          disk_car.sector_size))
   {
@@ -345,7 +345,11 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
   }
 
   gpt_entries = new struct gpt_ent[to_little_endian(gpt->hdr_entries)];
-  if (std::cmp_not_equal(disk_car.pread(disk_car, gpt_entries, gpt_entries_size,
+  if (std::cmp_not_equal(disk_car.pread(disk_car,
+                                        std::as_writable_bytes(std::span(
+                                            gpt_entries,
+                                            to_little_endian(gpt->hdr_entries)
+                                        )),
                                         gpt_entries_offset),
                          gpt_entries_size))
   {

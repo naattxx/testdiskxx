@@ -21,8 +21,10 @@
  */
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 #include <tuple>
 #include "src/common.hpp"
 #include "src/intrf.hpp"
@@ -121,8 +123,12 @@ auto search_superblock(disk_t &disk_car, partition_t &partition,
       old_percent = percent;
     }
 #endif
-    if (disk_car.pread(disk_car, sb, 1024,
-                       partition.part_offset + hd_offset) == 1024)
+    static_assert(sizeof(struct ext2_super_block) == 1024);
+    std::span<std::byte, 1024> buffer(
+        std::start_lifetime_as_array<std::byte>(sb, 1024), 1024
+    );
+    if (disk_car.pread(disk_car, buffer, partition.part_offset + hd_offset) ==
+        1024)
     {
       /* ext2/ext3/ext4 */
       if (to_little_endian(sb->s_magic) == EXT2_SUPER_MAGIC)

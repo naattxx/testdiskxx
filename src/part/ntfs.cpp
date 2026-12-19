@@ -23,10 +23,12 @@
 #define NTFS_DEBUG 1
  */
 
+#include <array>
 #include <config.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -80,22 +82,23 @@ auto ntfs_sector_size(const struct ntfs_boot_sector *ntfs_header)
 auto check_NTFS(disk_t &disk_car, partition_t &partition, const int verbose,
                 const bool dump_ind) -> int
 {
-  auto *boot_sector = new struct ntfs_boot_sector;
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
   /*  log_trace("check_NTFS part_offset={}\n",(long long
    * unsigned)partition.part_offset); */
-  if (disk_car.pread(disk_car, boot_sector, DEFAULT_SECTOR_SIZE,
-                     partition.part_offset) != DEFAULT_SECTOR_SIZE)
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      DEFAULT_SECTOR_SIZE)
   {
-    delete boot_sector;
     return 1;
   }
-  if (test_NTFS(disk_car, boot_sector, partition, verbose, dump_ind) != 0)
+  if (test_NTFS(disk_car,
+                std::start_lifetime_as<struct ntfs_boot_sector>(buffer.data()),
+                partition, verbose, dump_ind) != 0)
   {
-    delete boot_sector;
     return 1;
   }
-  set_NTFS_info(disk_car, boot_sector, partition);
-  delete boot_sector;
+  set_NTFS_info(disk_car,
+                std::start_lifetime_as<struct ntfs_boot_sector>(buffer.data()),
+                partition);
   return 0;
 }
 
@@ -398,7 +401,7 @@ auto ntfs_get_first_rl_element(const ntfs_attribnonresident *attrnr,
 static void ntfs_get_volume_name(disk_t &disk_car, partition_t &partition,
                                  const struct ntfs_boot_sector *ntfs_header)
 {
-  unsigned char *mft_record;
+  std::byte *mft_record;
   uint64_t mft_pos;
   unsigned int mft_record_size;
   partition.fsname.clear();
@@ -426,8 +429,9 @@ static void ntfs_get_volume_name(disk_t &disk_car, partition_t &partition,
     log_error("Invalid MFT record size or NTFS sector size\n");
     return;
   }
-  mft_record = new unsigned char[mft_record_size];
-  if (std::cmp_not_equal(disk_car.pread(disk_car, mft_record, mft_record_size,
+  mft_record = new std::byte[mft_record_size];
+  if (std::cmp_not_equal(disk_car.pread(disk_car,
+                                        std::span(mft_record, mft_record_size),
                                         mft_pos),
                          mft_record_size))
   {

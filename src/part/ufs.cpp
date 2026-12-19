@@ -23,6 +23,7 @@
 #include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -42,10 +43,10 @@ auto check_ufs(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
   const struct ufs_super_block *sb;
-  std::array<unsigned char, UFS_SUPERBLOCK_SIZE> buffer;
+  std::array<std::byte, UFS_SUPERBLOCK_SIZE> buffer;
   sb     = std::start_lifetime_as<struct ufs_super_block>(buffer.data());
-  if (disk_car.pread(disk_car, buffer.data(), UFS_SUPERBLOCK_SIZE,
-                     partition.part_offset + UFS_SBLOCK) != UFS_SUPERBLOCK_SIZE)
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + UFS_SBLOCK) !=
+      UFS_SUPERBLOCK_SIZE)
   {
     return 1;
   }

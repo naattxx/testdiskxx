@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <config.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -36,9 +37,9 @@ static void set_HFS_info(partition_t &partition, const hfs_mdb_t *hfs_mdb);
 auto check_HFS(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, HFS_SUPERBLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), HFS_SUPERBLOCK_SIZE,
-                     partition.part_offset + 0x400) != HFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, HFS_SUPERBLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x400) !=
+      HFS_SUPERBLOCK_SIZE)
   {
     return 1;
   }

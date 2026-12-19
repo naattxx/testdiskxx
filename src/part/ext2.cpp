@@ -27,6 +27,7 @@
 #include <cstring>
 #include <ctime>
 #include <format>
+#include <span>
 #include <string_view>
 #include <utility>
 #include "ext2.hpp"
@@ -40,18 +41,24 @@ static void set_EXT2_info(const struct ext2_super_block *sb,
 auto check_EXT2(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  struct ext2_super_block buffer;
-  if (std::cmp_not_equal(disk_car.pread(disk_car, &buffer, EXT2_SUPERBLOCK_SIZE,
+  struct ext2_super_block super_block;
+  static_assert(sizeof(struct ext2_super_block) == EXT2_SUPERBLOCK_SIZE);
+  std::span<std::byte, EXT2_SUPERBLOCK_SIZE> buffer(
+      std::start_lifetime_as_array<std::byte>(&super_block,
+                                                  EXT2_SUPERBLOCK_SIZE),
+      EXT2_SUPERBLOCK_SIZE
+  );
+  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                      partition.part_offset + 0x400),
       EXT2_SUPERBLOCK_SIZE))
   {
     return 1;
   }
-  if (test_EXT2(&buffer, partition) != 0)
+  if (test_EXT2(&super_block, partition) != 0)
   {
     return 1;
   }
-  set_EXT2_info(&buffer, partition, verbose);
+  set_EXT2_info(&super_block, partition, verbose);
   return 0;
 }
 

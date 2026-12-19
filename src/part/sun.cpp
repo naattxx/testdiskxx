@@ -20,8 +20,10 @@
 
  */
 
+#include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -45,21 +47,18 @@ static auto test_sun_i386(const disk_t &disk_car,
 auto check_sun_i386(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  auto *buffer         = new unsigned char[SUN_PARTITION_I386_SIZE];
-  const auto *sunlabel = reinterpret_cast<const sun_partition_i386 *>(buffer);
-  if (disk_car.pread(disk_car, buffer, SUN_PARTITION_I386_SIZE,
-                     partition.part_offset + 0x200) != SUN_PARTITION_I386_SIZE)
+  std::array<std::byte, SUN_PARTITION_I386_SIZE> buffer;
+  const auto *sunlabel = reinterpret_cast<const sun_partition_i386 *>(buffer.data());
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x200) !=
+      SUN_PARTITION_I386_SIZE)
   {
-    delete[] buffer;
     return 1;
   }
   if (test_sun_i386(disk_car, sunlabel, partition, verbose) != 0)
   {
-    delete[] buffer;
     return 1;
   }
   set_sun_info_i386(partition);
-  delete[] buffer;
   return 0;
 }
 

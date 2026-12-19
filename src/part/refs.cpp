@@ -22,6 +22,7 @@
 #include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -47,8 +48,8 @@ static auto test_ReFS(const struct ReFS_boot_sector *refs_header) -> int
 
 auto check_ReFS(disk_t &disk, partition_t &partition) -> int
 {
-  std::array<unsigned char, ReFS_BS_SIZE> buffer;
-  if (disk.pread(disk, buffer.data(), ReFS_BS_SIZE, partition.part_offset) !=
+  std::array<std::byte, ReFS_BS_SIZE> buffer;
+  if (disk.pread(disk, buffer, partition.part_offset) !=
       ReFS_BS_SIZE)
   {
     return 1;

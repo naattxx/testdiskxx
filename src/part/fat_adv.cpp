@@ -21,9 +21,11 @@
  */
 
 #include "src/dir_common.hpp"
+#include <array>
 #include <config.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +35,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 #if __has_include(<sys/stat.h>)
@@ -205,18 +208,17 @@ static auto check_FAT_dir_entry(const unsigned char *entry,
 static auto get_subdirectory(disk_t &disk_car, const uint64_t hd_offset,
                              const unsigned long int i) -> unsigned long int
 {
-  unsigned char buffer[DEFAULT_SECTOR_SIZE];
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
   const auto *entry1 =
-      std::start_lifetime_as<struct msdos_dir_entry>(&buffer[0]);
+      std::start_lifetime_as<struct msdos_dir_entry>(buffer.data());
   const auto *entry2 =
       std::start_lifetime_as<struct msdos_dir_entry>(&buffer[0x20]);
-  if (disk_car.pread(disk_car, &buffer, sizeof(buffer), hd_offset) !=
-      sizeof(buffer))
+  if (disk_car.pread(disk_car, buffer, hd_offset) != sizeof(buffer))
   {
     log_error("fat_dir, get_subdirectory(), can't read directory\n");
     return 1;
   }
-  if (!is_fat_directory(buffer))
+  if (!is_fat_directory(reinterpret_cast<unsigned char*>(buffer.data())))
     return 1;
   if (fat_get_cluster_from_entry(entry1) != i)
     return 1;
@@ -412,14 +414,16 @@ static auto fat32_find_root_cluster(
         ind_stop |= check_enter_key_or_s(stdscr);
       }
 #endif
-      if (std::cmp_equal(disk_car.pread(disk_car, buffer.data(), cluster_size,
-                                        partition.part_offset +
-                                            (start_data +
-                                             static_cast<uint64_t>(
-                                                 root_cluster - 2
-                                             ) * sectors_per_cluster) *
-                                                disk_car.sector_size),
-                         cluster_size))
+      if (std::cmp_equal(
+              disk_car.pread(
+                  disk_car, std::as_writable_bytes(std::span(buffer)),
+                  partition.part_offset +
+                      (start_data + static_cast<uint64_t>(root_cluster - 2) *
+                                        sectors_per_cluster) *
+                          disk_car.sector_size
+              ),
+              cluster_size
+          ))
       {
         const auto *entry1 =
             std::start_lifetime_as<struct msdos_dir_entry>(buffer.data());
@@ -548,12 +552,13 @@ static auto fat32_find_root_cluster(
                 }
                 /* Read the cluster */
                 if (std::cmp_not_equal(
-                        disk_car.pread(disk_car, buffer.data(), cluster_size,
-                                       partition.part_offset +
-                                           (start_data +
-                                            static_cast<uint64_t>(tmp - 2) *
-                                                sectors_per_cluster) *
-                                               disk_car.sector_size),
+                        disk_car.pread(
+                            disk_car, std::as_writable_bytes(std::span(buffer)),
+                            partition.part_offset +
+                                (start_data + static_cast<uint64_t>(tmp - 2) *
+                                                  sectors_per_cluster) *
+                                    disk_car.sector_size
+                        ),
                         cluster_size
                     ))
                 {
@@ -817,14 +822,16 @@ static auto find_dir_entries(disk_t &disk_car, const partition_t &partition,
   uint64_t hd_offset;
   unsigned int i;
   int dir_entry_found = 0;
-  auto *buffer        = new unsigned char[disk_car.sector_size];
+  std::vector<unsigned char> buffer(disk_car.sector_size);
   for (i = 0, hd_offset = partition.part_offset +
                           static_cast<uint64_t>(offset) * disk_car.sector_size;
        i < 200 && i < offset; i++, hd_offset -= disk_car.sector_size)
   {
-    if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
-                                          disk_car.sector_size, hd_offset),
-                           disk_car.sector_size))
+    if (std::cmp_not_equal(
+            disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
+                           hd_offset),
+            disk_car.sector_size
+        ))
     {
       log_error("dir_entries: read error, dir_entries>={} ({} sectors)\n",
                 i * (disk_car.sector_size / 32), i);
@@ -852,7 +859,6 @@ static auto find_dir_entries(disk_t &disk_car, const partition_t &partition,
             dir_entry_found = 1;
             break;
           case 2: /* Failed */
-            delete[] buffer;
             return 0;
           }
         }
@@ -860,14 +866,12 @@ static auto find_dir_entries(disk_t &disk_car, const partition_t &partition,
         {
           if (check_FAT_dir_entry(&buffer[j * 32], j) != 1)
           { /* Must be in the FAT table */
-            delete[] buffer;
             return (i - 1) * (disk_car.sector_size / 32);
           }
         }
       }
     }
   }
-  delete[] buffer;
   return 0;
 }
 
@@ -884,9 +888,11 @@ static auto analyse_dir_entries(disk_t &disk_car, const partition_t &partition,
                  static_cast<uint64_t>(offset) * disk_car.sector_size;
   for (i = 0; i < 200; i++)
   {
-    if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(),
-                                          disk_car.sector_size, hd_offset),
-                           disk_car.sector_size))
+    if (std::cmp_not_equal(
+            disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
+                           hd_offset),
+            disk_car.sector_size
+        ))
     {
       log_error("dir_entries: read error, dir_entries>={} ({} sectors)\n",
                 i * (disk_car.sector_size / 32), i);
@@ -950,12 +956,15 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
   root_dir_size = (root_size_max * 32 + disk_car.sector_size - 1) /
                   disk_car.sector_size * disk_car.sector_size;
   std::vector<unsigned char> buffer_dir(root_dir_size);
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer_dir.data(), root_dir_size,
-                                        partition.part_offset +
-                                            static_cast<uint64_t>(
-                                                reserved + fats * fat_length
-                                            ) * disk_car.sector_size),
-                         root_dir_size))
+  if (std::cmp_not_equal(
+          disk_car.pread(
+              disk_car, std::as_writable_bytes(std::span(buffer_dir)),
+              partition.part_offset +
+                  static_cast<uint64_t>(reserved + fats * fat_length) *
+                      disk_car.sector_size
+          ),
+          root_dir_size
+      ))
   {
     log_error("FAT 1x can't read root directory\n");
     return 0;
@@ -998,7 +1007,7 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
             // {}\n",dir_entries,sectors_per_cluster);
         }
         if (std::cmp_equal(
-                disk_car.pread(disk_car, buffer_dir.data(), disk_car.sector_size,
+                disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer_dir)).first(disk_car.sector_size),
                                partition.part_offset +
                                    (start_data +
                                     static_cast<uint64_t>(new_inode - 2) *
@@ -1218,20 +1227,25 @@ static void menu_write_fat_boot_sector(disk_t &disk_car, partition_t &partition,
     if (upart_type == UP_FAT32)
     {
       if (static_cast<unsigned>(disk_car.pwrite(
-              disk_car, newboot, 3 * disk_car.sector_size, partition.part_offset
+              disk_car,
+              std::as_bytes(std::span(newboot, 3 * disk_car.sector_size)),
+              partition.part_offset
           )) != 3 * disk_car.sector_size ||
           static_cast<unsigned>(disk_car.pwrite(
-              disk_car, newboot, 3 * disk_car.sector_size,
-              partition.part_offset +
-                  static_cast<uint64_t>(to_little_endian(fat_header->backup_boot)) *
-                      disk_car.sector_size
+              disk_car,
+              std::as_bytes(std::span(newboot, 3 * disk_car.sector_size)),
+              partition.part_offset + static_cast<uint64_t>(to_little_endian(
+                                          fat_header->backup_boot
+                                      )) * disk_car.sector_size
           )) != 3 * disk_car.sector_size)
         err = 1;
     }
     else
     {
-      if (disk_car.pwrite(disk_car, newboot, DEFAULT_SECTOR_SIZE,
-                          partition.part_offset) != DEFAULT_SECTOR_SIZE)
+      if (disk_car.pwrite(
+              disk_car, std::as_bytes(std::span(newboot, DEFAULT_SECTOR_SIZE)),
+              partition.part_offset
+          ) != DEFAULT_SECTOR_SIZE)
         err = 1;
     }
     disk_car.sync(disk_car);
@@ -1267,7 +1281,9 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
   org_fat_header = std::start_lifetime_as<struct fat_boot_sector>(orgboot);
   fat_header     = std::start_lifetime_as<struct fat_boot_sector>(newboot);
   if (static_cast<unsigned>(disk_car.pread(
-          disk_car, orgboot, 3 * disk_car.sector_size, partition.part_offset
+          disk_car,
+          std::as_writable_bytes(std::span(orgboot, 3 * disk_car.sector_size)),
+          partition.part_offset
       )) != 3 * disk_car.sector_size)
   {
     log_error("create_fat_boot_sector: Can't read old boot sector\n");
@@ -1897,7 +1913,8 @@ static auto fat_find_type(disk_t &disk_car, const partition_t &partition,
       ind_stop |= check_enter_key_or_s(stdscr);
     }
 #endif
-    if (std::cmp_equal(disk_car.pread(disk_car, buffer.data(), disk_car.sector_size,
+    if (std::cmp_equal(disk_car.pread(disk_car,
+                                      std::as_writable_bytes(std::span(buffer)),
                                       partition.part_offset + offset),
                        disk_car.sector_size))
     {
@@ -2583,7 +2600,6 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
   uint64_t start_rootdir, start_data;
   unsigned int error = 0;
   struct fat_boot_sector *fat_header;
-  unsigned char *buffer;
   if (partition.upart_type != UP_FAT12 && partition.upart_type != UP_FAT16)
     return 1;
   if (check_FAT(disk_car, partition, verbose) != 0)
@@ -2591,14 +2607,15 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
     // display_message("Boot sector not valid, can't check FAT.\n");
     return 1;
   }
-  buffer     = new unsigned char[disk_car.sector_size];
-  fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer);
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, disk_car.sector_size,
-                                        partition.part_offset),
-                         disk_car.sector_size))
+  std::vector<unsigned char> buffer(disk_car.sector_size);
+  fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer.data());
+  if (std::cmp_not_equal(
+          disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
+                         partition.part_offset),
+          disk_car.sector_size
+      ))
   {
     // display_message("FAT_init_rootdir: Can't read boot sector\n");
-    delete[] buffer;
     return 1;
   }
   fat_length    = to_little_endian(fat_header->fat_length) > 0
@@ -2610,12 +2627,13 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
                    disk_car.sector_size;
   for (sector = start_rootdir; error == 0 && sector < start_data; sector++)
   {
-    if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
-                                          disk_car.sector_size,
-                                          partition.part_offset +
-                                              static_cast<uint64_t>(sector) *
-                                                  disk_car.sector_size),
-                           disk_car.sector_size))
+    if (std::cmp_not_equal(
+            disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
+                           partition.part_offset +
+                               static_cast<uint64_t>(sector) *
+                                   disk_car.sector_size),
+            disk_car.sector_size
+        ))
     {
       log_error("FAT_init_rootdir: read error at sector {}\n", sector);
     }
@@ -2638,7 +2656,6 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
     else
       ; // display_message("TestDisk doesn't seem needed to reset the root
         // directory.\n");
-    delete[] buffer;
     return 0;
   }
 #ifdef HAVE_NCURSES
@@ -2646,11 +2663,11 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
   {
     int err = 0;
     log_info("Initialize FAT root directory\n");
-    memset(buffer, 0, disk_car->sector_size);
+    buffer.clear();
     for (sector = start_rootdir; sector < start_data; sector++)
     {
       if ((unsigned)disk_car->pwrite(
-              disk_car, buffer, disk_car->sector_size,
+              disk_car, buffer,
               partition.part_offset + (uint64_t)sector * disk_car->sector_size
           ) != disk_car->sector_size)
       {
@@ -2660,12 +2677,10 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
     if (err > 0)
     {
       display_message("FAT_init_rootdir: write failed.\n");
-      delete[] (buffer);
       return 1;
     }
   }
 #endif
-  delete[] buffer;
   return 0;
 }
 
@@ -2702,16 +2717,13 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
     {
       struct fat_boot_sector *fat_header;
       uint64_t part_size, start_data;
-      unsigned char *buffer;
-      buffer     = new unsigned char[disk_car.sector_size];
-      fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer);
+      std::vector<std::byte> buffer(disk_car.sector_size);
+      fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer.data());
       if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
-                                            disk_car.sector_size,
                                             partition.part_offset),
                              disk_car.sector_size))
       {
         ; // display_message("repair_FAT_table: Can't read boot sector\n");
-        delete[] buffer;
 #ifdef HAVE_NCURSES
         delwin(window);
         (void)clearok(stdscr, TRUE);
@@ -2736,7 +2748,6 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
           (part_size - start_data) / fat_header->sectors_per_cluster;
       fat32_root_cluster = to_little_endian(fat_header->root_cluster);
       log_info("repair_FAT_table cluster=2..{}\n", no_of_cluster + 1);
-      delete[] buffer;
     }
     if (fats == 0 || fats > 2)
     {
@@ -2915,14 +2926,17 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                           good_fat_nbr + 1
                       );
                       if (std::cmp_not_equal(
-                              disk_car.pwrite(disk_car,
-                                              buffer_fat[good_fat_nbr], rw_size,
-                                              partition.part_offset +
-                                                  static_cast<uint64_t>(
-                                                      start_fat1 +
-                                                      fat_length * fat_nbr +
-                                                      old_offset_s
-                                                  ) * disk_car.sector_size),
+                              disk_car.pwrite(
+                                  disk_car,
+                                  std::as_bytes(std::span(
+                                      buffer_fat[good_fat_nbr], rw_size
+                                  )),
+                                  partition.part_offset +
+                                      static_cast<uint64_t>(
+                                          start_fat1 + fat_length * fat_nbr +
+                                          old_offset_s
+                                      ) * disk_car.sector_size
+                              ),
                               rw_size
                           ))
                       {
@@ -2965,7 +2979,8 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                              start_fat1 + fat_length * fat_nbr + old_offset_s);
                     if (std::cmp_not_equal(
                             disk_car.pwrite(
-                                disk_car, buffer_fat[fat_nbr], rw_size,
+                                disk_car,
+                                std::as_bytes(std::span(buffer_fat[fat_nbr], rw_size)),
                                 partition.part_offset +
                                     static_cast<uint64_t>(start_fat1 +
                                                           fat_length * fat_nbr +
@@ -3022,7 +3037,9 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                   if ((allow_write[fat_nbr] == FAT_REPAIR_YES) &&
                       std::cmp_not_equal(
                           disk_car.pwrite(
-                              disk_car, buffer_fat[fat_nbr], rw_size,
+                              disk_car,
+                              std::as_bytes(std::span(buffer_fat[fat_nbr],
+                                                      rw_size)),
                               partition.part_offset +
                                   static_cast<uint64_t>(start_fat1 +
                                                         fat_length * fat_nbr +
@@ -3050,12 +3067,15 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                        fat_nbr + 1);
             }
             if (std::cmp_not_equal(
-                    disk_car.pread(disk_car, buffer_fat[fat_nbr], rw_size,
-                                   partition.part_offset +
-                                       static_cast<uint64_t>(
-                                           start_fat1 + fat_length * fat_nbr +
-                                           offset_s
-                                       ) * disk_car.sector_size),
+                    disk_car.pread(
+                        disk_car,
+                        std::as_writable_bytes(std::span(buffer_fat[fat_nbr],
+                                                         rw_size)),
+                        partition.part_offset +
+                            static_cast<uint64_t>(
+                                start_fat1 + fat_length * fat_nbr + offset_s
+                            ) * disk_car.sector_size
+                    ),
                     rw_size
                 ))
             {
@@ -3253,7 +3273,8 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                 if ((allow_write[fat_nbr] == FAT_REPAIR_YES) &&
                     std::cmp_not_equal(
                         disk_car.pwrite(
-                            disk_car, buffer_fat[good_fat_nbr], rw_size,
+                            disk_car,
+                            std::as_bytes(std::span(buffer_fat[good_fat_nbr], rw_size)),
                             partition.part_offset +
                                 static_cast<uint64_t>(start_fat1 +
                                                       fat_length * fat_nbr +
@@ -3298,13 +3319,16 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
               }
               if ((allow_write[fat_nbr] == FAT_REPAIR_YES) &&
                   std::cmp_not_equal(
-                      disk_car.pwrite(disk_car, buffer_fat[fat_nbr], rw_size,
-                                      partition.part_offset +
-                                          static_cast<uint64_t>(
-                                              start_fat1 +
-                                              fat_length * fat_nbr +
-                                              old_offset_s
-                                          ) * disk_car.sector_size),
+                      disk_car.pwrite(
+                          disk_car,
+                          std::as_bytes(std::span(buffer_fat[fat_nbr],
+                                                  rw_size)),
+                          partition.part_offset +
+                              static_cast<uint64_t>(start_fat1 +
+                                                    fat_length * fat_nbr +
+                                                    old_offset_s) *
+                                  disk_car.sector_size
+                      ),
                       rw_size
                   ))
 
@@ -3351,13 +3375,14 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
               }
               if ((allow_write[fat_nbr] == FAT_REPAIR_YES) &&
                   std::cmp_not_equal(
-                      disk_car.pwrite(disk_car, buffer_fat[fat_nbr], rw_size,
-                                      partition.part_offset +
-                                          static_cast<uint64_t>(
-                                              start_fat1 +
-                                              fat_length * fat_nbr +
-                                              old_offset_s
-                                          ) * disk_car.sector_size),
+                      disk_car.pwrite(
+                          disk_car, std::as_bytes(std::span(buffer_fat[fat_nbr], rw_size)),
+                          partition.part_offset +
+                              static_cast<uint64_t>(start_fat1 +
+                                                    fat_length * fat_nbr +
+                                                    old_offset_s) *
+                                  disk_car.sector_size
+                      ),
                       rw_size
                   ))
 

@@ -24,10 +24,12 @@
 #include <config.h>
 
 #include <cctype> /* tolower */
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <tuple>
 #include "src/common.hpp"
@@ -271,11 +273,10 @@ static auto get_geometry_from_nonembr(const unsigned char *buffer,
 static auto read_part_none(disk_t &disk, const int verbose,
                            const int saveheader) -> list_part_t
 {
-  unsigned char *buffer_disk;
   list_part_t list_part;
   partition_t partition(&arch_none);
   int res             = 0;
-  buffer_disk         = new unsigned char[16 * DEFAULT_SECTOR_SIZE];
+  std::array<std::byte, 16 * DEFAULT_SECTOR_SIZE> buffer_disk;
   partition.part_size = disk.disk_size;
 #ifndef DISABLED_FOR_FRAMAC
   if (recover_MD_from_partition(disk, partition, verbose) == 0)
@@ -284,66 +285,66 @@ static auto read_part_none(disk_t &disk, const int verbose,
     partition.reset(&arch_none);
   if (res <= 0)
   {
-    if (disk.pread(disk, buffer_disk, 16 * DEFAULT_SECTOR_SIZE,
-                   partition.part_offset) == 16 * DEFAULT_SECTOR_SIZE)
-      res = search_type_2(buffer_disk, disk, partition, verbose, false);
+    if (disk.pread(disk, buffer_disk, partition.part_offset) ==
+        16 * DEFAULT_SECTOR_SIZE)
+      res = search_type_2(buffer_disk.data(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    res = search_type_1(buffer_disk, disk, partition, verbose, false);
+    res = search_type_1(buffer_disk.data(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    res = search_type_0(buffer_disk, disk, partition, verbose, false);
+    res = search_type_0(buffer_disk.data(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    res = search_type_8(buffer_disk, disk, partition, verbose, false);
+    res = search_type_8(std::span(buffer_disk).first<8 * DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    if (disk.pread(disk, buffer_disk, 3 * DEFAULT_SECTOR_SIZE,
+    if (disk.pread(disk, std::span(buffer_disk).first<3 * DEFAULT_SECTOR_SIZE>(),
                    partition.part_offset + 16 * 512) == 3 * DEFAULT_SECTOR_SIZE)
-      res = search_type_16(buffer_disk, disk, partition, verbose, false);
+      res = search_type_16(std::span(buffer_disk).first<3 * DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    if (disk.pread(disk, buffer_disk, 3 * DEFAULT_SECTOR_SIZE,
+    if (disk.pread(disk, std::span(buffer_disk).first<3 * DEFAULT_SECTOR_SIZE>(),
                    partition.part_offset + 63 * 512) == 3 * DEFAULT_SECTOR_SIZE)
-      res = search_type_64(buffer_disk, disk, partition, verbose, false);
+      res = search_type_64(std::span(buffer_disk).first<3 * DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
     res = (recover_ISO(std::start_lifetime_as<struct iso_primary_descriptor>(
-                           buffer_disk + 0x200
+                           &buffer_disk[0x200]
                        ),
                        partition) == 0);
   if (res <= 0)
   {
     /* 64k offset */
-    if (disk.pread(disk, buffer_disk, 11 * DEFAULT_SECTOR_SIZE,
+    if (disk.pread(disk, std::span(buffer_disk).first<11 * DEFAULT_SECTOR_SIZE>(),
                    partition.part_offset + 126 * 512) ==
         11 * DEFAULT_SECTOR_SIZE)
-      res = search_type_128(buffer_disk, disk, partition, verbose, false);
+      res = search_type_128(std::span(buffer_disk).first<11 * DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
   {
-    res = search_type_2048(buffer_disk, disk, partition, verbose, false);
+    res = search_type_2048(std::span(buffer_disk).first<2 * DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
   { /* Search FAT32 backup */
     partition.part_offset = 6 * 512;
-    res = search_FAT_backup(buffer_disk, disk, partition, verbose, false);
+    res = search_FAT_backup(std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
   }
   if (res <= 0)
   { /* Search exFAT backup */
     partition.part_offset = 12 * disk.sector_size;
-    res                   = search_exFAT_backup(buffer_disk, disk, partition);
+    res                   = search_exFAT_backup(std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>(), disk, partition);
   }
   if ((res <= 0) && (disk.disk_size > disk.sector_size))
   /* Search NTFS backup */
   {
     partition.part_offset = disk.disk_size - disk.sector_size;
-    res = search_NTFS_backup(buffer_disk, disk, partition, verbose, false);
+    res = search_NTFS_backup(std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
     if (res > 0 && partition.part_offset != 0)
       res = 0;
   }
@@ -360,10 +361,10 @@ static auto read_part_none(disk_t &disk, const int verbose,
           3 * (EXT2_MIN_BLOCK_SIZE << s_log_block_size) * 8 *
               (EXT2_MIN_BLOCK_SIZE << s_log_block_size) +
           (s_log_block_size == 0 ? 2 * DEFAULT_SECTOR_SIZE : 0);
-      if (disk.pread(disk, buffer_disk, 1024, hd_offset) == 1024)
+      if (disk.pread(disk, std::span(buffer_disk).first<2 * DEFAULT_SECTOR_SIZE>(), hd_offset) == 2 * DEFAULT_SECTOR_SIZE)
       {
         const auto *sb =
-            std::start_lifetime_as<struct ext2_super_block>(buffer_disk);
+            std::start_lifetime_as<struct ext2_super_block>(buffer_disk.data());
         partition.part_offset = hd_offset;
         if (to_little_endian(sb->s_block_group_nr) > 0 &&
             to_little_endian(sb->s_magic) == EXT2_SUPER_MAGIC &&
@@ -375,7 +376,6 @@ static auto read_part_none(disk_t &disk, const int verbose,
     }
   }
 #endif
-  delete[] buffer_disk;
   if (res <= 0)
     partition.reset(&arch_none);
   partition.part_offset = 0;

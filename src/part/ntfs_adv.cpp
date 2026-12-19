@@ -146,12 +146,12 @@ static void ntfs_write_boot_sector(
   /* Reset information about backup boot sector */
   partition.sb_offset = 0;
   /* Write boot sector and backup boot sector */
-  if (disk.pwrite(disk, newboot.data(), newboot.size(), partition.part_offset) !=
+  if (disk.pwrite(disk, newboot, partition.part_offset) !=
       newboot.size())
   {
     ; // display_message("Write error: Can't write new NTFS boot sector\n");
   }
-  if (disk.pwrite(disk, newboot.data(), newboot.size(),
+  if (disk.pwrite(disk, newboot,
                   partition.part_offset + partition.part_size -
                       disk.sector_size) != newboot.size())
   {
@@ -312,7 +312,7 @@ static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
   std::array<std::byte, NTFS_SECTOR_SIZE> newboot;
   auto *org_ntfs_header = std::start_lifetime_as<struct ntfs_boot_sector>(orgboot.data());
   auto *ntfs_header     = std::start_lifetime_as<struct ntfs_boot_sector>(newboot.data());
-  if (disk_car.pread(disk_car, orgboot.data(), orgboot.size(),
+  if (disk_car.pread(disk_car, orgboot,
                      partition.part_offset) != orgboot.size())
   {
     log_error("create_ntfs_boot_sector: Can't read boot sector.\n");
@@ -401,10 +401,10 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
                           uint64_t *mftmirr_lcn, unsigned int *mft_record_size)
     -> int
 {
-  char buffer[8 * DEFAULT_SECTOR_SIZE];
-  const auto *record = std::start_lifetime_as<struct ntfs_mft_record>(buffer);
+  std::array<char, 8 * DEFAULT_SECTOR_SIZE> buffer;
+  const auto *record = std::start_lifetime_as<struct ntfs_mft_record>(buffer.data());
   const ntfs_attribnonresident *attr80;
-  if (disk_car.pread(disk_car, &buffer, sizeof(buffer),
+  if (disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                      partition.part_offset +
                          mft_sector * disk_car.sector_size) != sizeof(buffer))
   {
@@ -419,27 +419,27 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
     return 2;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
-      ntfs_findattribute(record, 0x80, buffer + sizeof(buffer))
+      ntfs_findattribute(record, 0x80, buffer.data() + sizeof(buffer))
   );
   if (attr80 && attr80->header.bNonResident)
   {
-    *mft_lcn = ntfs_get_first_rl_element(attr80, buffer + sizeof(buffer));
+    *mft_lcn = ntfs_get_first_rl_element(attr80, buffer.data() + sizeof(buffer));
   }
-  record = std::start_lifetime_as<struct ntfs_mft_record>(buffer +
+  record = std::start_lifetime_as<struct ntfs_mft_record>(buffer.data() +
                                                             (*mft_record_size));
-  if (reinterpret_cast<const char *>(record) < buffer ||
-      reinterpret_cast<const char *>(record) > buffer + sizeof(buffer))
+  if (reinterpret_cast<const char *>(record) < buffer.data() ||
+      reinterpret_cast<const char *>(record) > buffer.data() + sizeof(buffer))
   {
     if (verbose < 0)
       log_warning("read_mft_info failed: bad record.\n");
     return 2;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
-      ntfs_findattribute(record, 0x80, buffer + sizeof(buffer))
+      ntfs_findattribute(record, 0x80, buffer.data() + sizeof(buffer))
   );
   if (attr80 && attr80->header.bNonResident)
   {
-    *mftmirr_lcn = ntfs_get_first_rl_element(attr80, buffer + sizeof(buffer));
+    *mftmirr_lcn = ntfs_get_first_rl_element(attr80, buffer.data() + sizeof(buffer));
   }
   /* Try to divide by the biggest number first */
   if (*mft_lcn < *mftmirr_lcn)
@@ -570,10 +570,12 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
        ind_stop == 0;
        sector++)
   {
-    if (disk_car.pread(disk_car, &buffer, 0x400,
-                       partition.part_offset + sector * static_cast<uint64_t>(
-                                                            disk_car.sector_size
-                                                        )) == 0x400)
+    if (disk_car.pread(
+            disk_car,
+            std::as_writable_bytes(std::span<char, 0x400>(buffer, 0x400)),
+            partition.part_offset +
+                sector * static_cast<uint64_t>(disk_car.sector_size)
+        ) == 0x400)
     {
       const auto *record =
           std::start_lifetime_as<struct ntfs_mft_record>(&buffer);
@@ -658,10 +660,12 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
       }
     }
 #endif
-    if (disk_car.pread(disk_car, &buffer, 0x400,
-                       partition.part_offset + sector * static_cast<uint64_t>(
-                                                            disk_car.sector_size
-                                                        )) == 0x400)
+    if (disk_car.pread(
+            disk_car,
+            std::as_writable_bytes(std::span<char, 0x400>(buffer, 0x400)),
+            partition.part_offset +
+                sector * static_cast<uint64_t>(disk_car.sector_size)
+        ) == 0x400)
     {
       const auto *record =
           std::start_lifetime_as<struct ntfs_mft_record>(&buffer);
@@ -794,11 +798,13 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
     log_info("ntfs_find_mft: mft_record_size     {} bytes\n", mft_record_size);
     /* Read "root directory" in MFT */
     if (std::cmp_not_equal(
-            disk_car.pread(disk_car, &buffer, mft_record_size,
-                           partition.part_offset +
-                               mft_lcn * sectors_per_cluster *
-                                   disk_car.sector_size +
-                               5 * static_cast<uint64_t>(mft_record_size)),
+            disk_car.pread(
+                disk_car,
+                std::as_writable_bytes(std::span(buffer, mft_record_size)),
+                partition.part_offset +
+                    mft_lcn * sectors_per_cluster * disk_car.sector_size +
+                    5 * static_cast<uint64_t>(mft_record_size)
+            ),
             mft_record_size
         ))
     {

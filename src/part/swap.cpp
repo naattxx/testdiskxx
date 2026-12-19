@@ -22,6 +22,7 @@
 #include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -37,8 +38,8 @@ static auto test_Linux_SWAP(const union swap_header *swap_header) -> int;
 
 auto check_Linux_SWAP(disk_t &disk_car, partition_t &partition) -> int
 {
-  std::array<unsigned char, MAX_PAGE_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), MAX_PAGE_SIZE, partition.part_offset) !=
+  std::array<std::byte, MAX_PAGE_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
       MAX_PAGE_SIZE)
   {
     return 1;

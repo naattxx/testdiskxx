@@ -21,6 +21,7 @@
  */
 
 #include <array>
+#include <cstddef>
 #include <string_view>
 #include <tuple>
 #if !defined(SINGLE_PARTITION_TYPE) || defined(SINGLE_PARTITION_MAC)
@@ -173,15 +174,15 @@ static auto get_part_type_mac(const partition_t &partition) -> unsigned int
 static auto read_part_mac(disk_t &disk_car, const int verbose,
                           const int saveheader) -> list_part_t
 {
-  unsigned char buffer[DEFAULT_SECTOR_SIZE];
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
   list_part_t new_list_part;
   unsigned int i;
   unsigned int limit = 1;
   screen_buffer_reset();
-  if (disk_car.pread(disk_car, &buffer, sizeof(buffer), 0) != sizeof(buffer))
+  if (disk_car.pread(disk_car, buffer, 0) != sizeof(buffer))
     return new_list_part;
   {
-    auto *maclabel = reinterpret_cast<mac_Block0 *>(&buffer);
+    auto *maclabel = reinterpret_cast<mac_Block0 *>(buffer.data());
     if (to_big_endian(maclabel->sbSig) != BLOCK0_SIGNATURE)
     {
       screen_buffer_add("Bad MAC partition, invalid block0 signature\n");
@@ -191,8 +192,8 @@ static auto read_part_mac(disk_t &disk_car, const int verbose,
   }
   for (i = 1; i <= limit; i++)
   {
-    const auto *dpme = reinterpret_cast<const mac_DPME *>(buffer);
-    if (disk_car.pread(disk_car, &buffer, sizeof(buffer),
+    const auto *dpme = reinterpret_cast<const mac_DPME *>(buffer.data());
+    if (disk_car.pread(disk_car, buffer,
                        static_cast<uint64_t>(i) * PBLOCK_SIZE) !=
         sizeof(buffer))
       return new_list_part;

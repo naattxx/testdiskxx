@@ -25,6 +25,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include "src/common.hpp"
 #include "src/intrf.hpp"
 #include "src/lang.h"
@@ -110,7 +111,7 @@ auto fat1x_boot_sector(disk_t &disk_car, partition_t &partition,
       log_info("\nfat1x_boot_sector\n");
       log_partition(disk_car, partition);
       screen_buffer_add("Boot sector\n");
-      if (disk_car.pread(disk_car, buffer_bs, FAT1x_BOOT_SECTOR_SIZE,
+      if (disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer_bs, FAT1x_BOOT_SECTOR_SIZE)),
                          partition.part_offset) != FAT1x_BOOT_SECTOR_SIZE)
       {
         screen_buffer_add("fat1x_boot_sector: Can't read boot sector.\n");

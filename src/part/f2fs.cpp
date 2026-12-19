@@ -22,6 +22,7 @@
 #include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -48,9 +49,9 @@ static void set_f2fs_info(partition_t &partition,
 
 auto check_f2fs(disk_t &disk, partition_t &partition) -> int
 {
-  std::array<unsigned char, F2FS_BLKSIZE> buffer;
-  if (disk.pread(disk, buffer.data(), F2FS_BLKSIZE,
-                 partition.part_offset + F2FS_SUPER_OFFSET) != F2FS_BLKSIZE)
+  std::array<std::byte, F2FS_BLKSIZE> buffer;
+  if (disk.pread(disk, buffer, partition.part_offset + F2FS_SUPER_OFFSET) !=
+      F2FS_BLKSIZE)
   {
     return 1;
   }

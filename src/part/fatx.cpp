@@ -19,8 +19,10 @@
     Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
  */
+#include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include "fatx.hpp"
@@ -36,13 +38,12 @@ static auto test_fatx(const struct disk_fatx *fatx_block) -> int
 
 auto check_FATX(disk_t &disk_car, partition_t &partition) -> int
 {
-  unsigned char buffer[8 * DEFAULT_SECTOR_SIZE];
-  if (disk_car.pread(disk_car, &buffer, sizeof(buffer),
-                     partition.part_offset) != sizeof(buffer))
+  std::array<std::byte, 8 * DEFAULT_SECTOR_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) != sizeof(buffer))
   {
     return 1;
   }
-  if (test_fatx(std::start_lifetime_as<struct disk_fatx>(&buffer)) != 0)
+  if (test_fatx(std::start_lifetime_as<struct disk_fatx>(buffer.data())) != 0)
     return 1;
   set_FATX_info(partition);
   return 0;

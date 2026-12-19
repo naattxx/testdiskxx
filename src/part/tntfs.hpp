@@ -24,6 +24,7 @@
 #include "src/common.hpp"
 #include "src/part/ntfs_struct.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -46,7 +47,7 @@ class ntfs_boot_sectors
     status bootsector_status;
 
   public:
-    std::array<unsigned char, NTFS_BOOT_SECTOR_SIZE> bootsector;
+    std::array<std::byte, NTFS_BOOT_SECTOR_SIZE> bootsector;
     [[nodiscard]] auto status_text() const noexcept -> std::string_view;
   };
 

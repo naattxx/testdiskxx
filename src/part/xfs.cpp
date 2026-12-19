@@ -107,9 +107,9 @@ static auto test_xfs(const disk_t &disk_car, const struct xfs_sb *sb,
 auto check_xfs(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, XFS_SUPERBLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), XFS_SUPERBLOCK_SIZE,
-                     partition.part_offset) != XFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, XFS_SUPERBLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      XFS_SUPERBLOCK_SIZE)
   {
     return 1;
   }

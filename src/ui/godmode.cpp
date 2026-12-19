@@ -42,6 +42,7 @@
 #include "src/part/ntfs.hpp"
 #include "src/part/ntfs_struct.hpp"
 #include "src/part/partgpt.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <memory>
@@ -52,6 +53,7 @@
 #include "tpartwr.hpp"
 #include <cassert>
 #include <ranges>
+#include <span>
 #include <string>
 #include <tuple>
 
@@ -563,7 +565,7 @@ static void search_NTFS_from_backup(disk_t &disk_car, list_part_t &list_part,
                                     const uint64_t min_location,
                                     const uint64_t search_location_max)
 {
-  std::array<unsigned char, 16 * DEFAULT_SECTOR_SIZE> buffer_disk;
+  std::array<std::byte, 16 * DEFAULT_SECTOR_SIZE> buffer_disk;
   partition_t partition(disk_car.arch);
   for (const auto &part : list_part)
   {
@@ -577,8 +579,8 @@ static void search_NTFS_from_backup(disk_t &disk_car, list_part_t &list_part,
           partition.reset(disk_car.arch);
           partition.part_size   = 0;
           partition.part_offset = part.part_offset - tmp;
-          if (disk_car.pread(disk_car, buffer_disk.data(), DEFAULT_SECTOR_SIZE,
-                             partition.part_offset) == DEFAULT_SECTOR_SIZE &&
+          if (disk_car.pread(disk_car, buffer_disk, partition.part_offset) ==
+                  DEFAULT_SECTOR_SIZE &&
               recover_NTFS(disk_car,
                            std::start_lifetime_as<struct ntfs_boot_sector>(
                                buffer_disk.data()
@@ -752,9 +754,13 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
         {
           if (search_now_raid || fast_mode > 1)
           { /* Search Linux software RAID */
-            if (disk_car.pread(disk_car, buffer_disk.data(),
-                               8 * DEFAULT_SECTOR_SIZE,
-                               search_location) == 8 * DEFAULT_SECTOR_SIZE)
+            if (disk_car.pread(
+                    disk_car,
+                    std::as_writable_bytes(
+                        std::span(buffer_disk).first<8 * DEFAULT_SECTOR_SIZE>()
+                    ),
+                    search_location
+                ) == 8 * DEFAULT_SECTOR_SIZE)
             {
               if (recover_MD(
                       disk_car,
@@ -807,7 +813,9 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
               (disk_car.arch == &arch_gpt &&
                (search_location % (2048 * 512) == (7 - 1) * 512)) ||
               (disk_car.arch == &arch_none && search_location == (7 - 1) * 512))
-            res = search_FAT_backup(buffer_disk.data(), disk_car, partition,
+            res = search_FAT_backup(std::as_writable_bytes(
+                std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>()
+            ), disk_car, partition,
                                     verbose, dump_ind);
           test_nbr++;
         }
@@ -822,7 +830,9 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
               (disk_car.arch != &arch_i386 &&
                (search_location % location_boundary ==
                 (13 - 1) * disk_car.sector_size)))
-            res = search_exFAT_backup(buffer_disk.data(), disk_car, partition);
+            res = search_exFAT_backup(std::as_writable_bytes(
+                std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>()
+            ), disk_car, partition);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 3)
@@ -838,7 +848,9 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                search_location % location_boundary ==
                    (location_boundary - 512) &&
                search_location > 0))
-            res = search_NTFS_backup(buffer_disk.data(), disk_car, partition,
+            res = search_NTFS_backup(std::as_writable_bytes(
+                std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>()
+            ), disk_car, partition,
                                      verbose, dump_ind);
           test_nbr++;
         }
@@ -853,8 +865,10 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                search_location % location_boundary ==
                    (location_boundary - 512) &&
                search_location > 0))
-            res = search_HFS_backup(buffer_disk.data(), disk_car, partition,
-                                    verbose, dump_ind);
+            res = search_HFS_backup(
+                reinterpret_cast<std::byte *>(buffer_disk.data()), disk_car,
+                partition, verbose, dump_ind
+            );
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 5)
@@ -888,7 +902,11 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                     (search_location - hd_offset) % (2048 * 512) == 0) ||
                    (disk_car.arch != &arch_i386 &&
                     (search_location - hd_offset) % location_boundary == 0)) &&
-                  (disk_car.pread(disk_car, buffer_disk.data(), 1024,
+                  (disk_car.pread(disk_car,
+                                  std::as_writable_bytes(
+                                      std::span(buffer_disk)
+                                          .first<2 * DEFAULT_SECTOR_SIZE>()
+                                  ),
                                   search_location) == 1024))
 
               {
@@ -912,12 +930,14 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             test_nbr = 14;
           else
           {
-            if (disk_car.pread(disk_car, buffer_disk0.data(),
-                               16 * DEFAULT_SECTOR_SIZE,
+            if (disk_car.pread(disk_car,
+                               std::as_writable_bytes(std::span(buffer_disk)),
                                partition.part_offset) ==
                 16 * DEFAULT_SECTOR_SIZE)
-              res = search_type_2(buffer_disk0.data(), disk_car, partition,
-                                  verbose, dump_ind);
+              res = search_type_2(
+                  reinterpret_cast<std::byte *>(buffer_disk0.data()), disk_car,
+                  partition, verbose, dump_ind
+              );
             else
               res = -1;
             test_nbr++;
@@ -926,49 +946,71 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
         if (res <= 0 && test_nbr == 7)
         {
           if (res == 0)
-            res = search_type_1(buffer_disk0.data(), disk_car, partition,
-                                verbose, dump_ind);
+            res = search_type_1(
+                reinterpret_cast<std::byte *>(buffer_disk0.data()), disk_car,
+                partition, verbose, dump_ind
+            );
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 8)
         {
           if (res == 0)
-            res = search_type_0(buffer_disk0.data(), disk_car, partition,
-                                verbose, dump_ind);
+            res = search_type_0(
+                reinterpret_cast<std::byte *>(buffer_disk0.data()), disk_car,
+                partition, verbose, dump_ind
+            );
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 9)
         {
-          res = search_type_8(buffer_disk.data(), disk_car, partition, verbose,
+          res = search_type_8(std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<8 * DEFAULT_SECTOR_SIZE>()
+          ), disk_car, partition, verbose,
                               dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 10)
         {
           /* Try to catch disklabel before BSD FFS partition */
-          res = search_type_16(buffer_disk.data(), disk_car, partition, verbose,
+          res = search_type_16(std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<3 * DEFAULT_SECTOR_SIZE>()
+          ), disk_car, partition, verbose,
                                dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 11)
         {
-          res = search_type_64(buffer_disk.data(), disk_car, partition, verbose,
+          res = search_type_64(std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<3 * DEFAULT_SECTOR_SIZE>()
+          ), disk_car, partition, verbose,
                                dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 12)
         {
           /* read to fill the cache */
-          disk_car.pread(disk_car, buffer_disk.data(), 8 * DEFAULT_SECTOR_SIZE,
+          disk_car.pread(disk_car, std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<8 * DEFAULT_SECTOR_SIZE>()
+          ),
                          partition.part_offset + (63 + 16) * 512);
           /* Try to catch disklabel before BSD FFS partition */
-          res = search_type_128(buffer_disk.data(), disk_car, partition,
+          res = search_type_128(std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<11 * DEFAULT_SECTOR_SIZE>()
+          ), disk_car, partition,
                                 verbose, dump_ind);
           test_nbr++;
         }
         if (res <= 0 && test_nbr == 13)
         {
-          res = search_type_2048(buffer_disk.data(), disk_car, partition,
+          res = search_type_2048(std::as_writable_bytes(
+              std::span(buffer_disk)
+                  .first<2 * DEFAULT_SECTOR_SIZE>()
+          ), disk_car, partition,
                                  verbose, dump_ind);
           test_nbr++;
         }

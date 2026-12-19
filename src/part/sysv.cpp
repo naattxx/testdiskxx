@@ -22,9 +22,11 @@
 
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string_view>
 #include "src/common.hpp"
 #include "src/fnctdsk.hpp"
@@ -60,7 +62,7 @@ auto check_sysv(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
   auto *super_block = new struct sysv4_super_block;
-  if (disk_car.pread(disk_car, super_block, SYSV4_SECTOR_SIZE,
+  if (disk_car.pread(disk_car, std::span(reinterpret_cast<std::byte*>(super_block), SYSV4_SECTOR_SIZE),
                      partition.part_offset + 0x200) != SYSV4_SECTOR_SIZE)
   {
     delete super_block;

@@ -43,8 +43,7 @@ void exFAT_boot_sector_menu(disk_t &disk, partition_t &partition)
                   log_info("copy original superblock over backup boot");
                   if (std::cmp_not_equal(
                           disk.pwrite(
-                              disk, boot_sectors.original.bootsector.data(),
-                              boot_sectors.original.bootsector.size(),
+                              disk, boot_sectors.original.bootsector,
                               partition.part_offset +
                                   boot_sectors.original.bootsector.size()
                           ),
@@ -81,8 +80,7 @@ void exFAT_boot_sector_menu(disk_t &disk, partition_t &partition)
 
                     if (std::cmp_not_equal(
                             disk.pwrite(disk,
-                                        boot_sectors.backup.bootsector.data(),
-                                        boot_sectors.backup.bootsector.size(),
+                                        boot_sectors.backup.bootsector,
                                         partition.part_offset),
                             boot_sectors.backup.bootsector.size()
                         ))

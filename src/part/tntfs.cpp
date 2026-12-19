@@ -47,8 +47,7 @@ auto ntfs_boot_sectors::scan(disk_t &disk, const partition_t &partition,
   ntfs_boot_sectors boot_sectors;
   log_info("\nntfs_boot_sector\n");
   log_partition(disk, partition);
-  if (disk.pread(disk, boot_sectors.original.bootsector.data(),
-                 NTFS_BOOT_SECTOR_SIZE,
+  if (disk.pread(disk, boot_sectors.original.bootsector,
                  partition.part_offset) != NTFS_BOOT_SECTOR_SIZE)
   {
     boot_sectors.original.bootsector_status =
@@ -66,8 +65,7 @@ auto ntfs_boot_sectors::scan(disk_t &disk, const partition_t &partition,
   {
     boot_sectors.original.bootsector_status = ntfs_boot_sectors::status::BAD;
   }
-  if (disk.pread(disk, boot_sectors.backup.bootsector.data(),
-                 NTFS_BOOT_SECTOR_SIZE,
+  if (disk.pread(disk, boot_sectors.backup.bootsector,
                  partition.part_offset + partition.part_size -
                      disk.sector_size) != NTFS_BOOT_SECTOR_SIZE)
   {
@@ -173,7 +171,7 @@ auto ntfs_boot_sectors::dump(const std::filesystem::path &path) const noexcept
       std::println(original_dump, "Boot sector");
       for (auto [i, ch] : original.bootsector | std::views::enumerate)
       {
-        std::print(original_dump, "{:02X}", ch);
+        std::print(original_dump, "{:02X}", std::to_underlying(ch));
         if (i % 16 == 15)
           std::println(original_dump);
       }
@@ -210,7 +208,7 @@ auto ntfs_boot_sectors::dump(const std::filesystem::path &path) const noexcept
       std::println(backup_dump, "Backup boot sector");
       for (auto [i, ch] : original.bootsector | std::views::enumerate)
       {
-        std::print(backup_dump, "{:02X}", ch);
+        std::print(backup_dump, "{:02X}", std::to_underlying(ch));
         if (i % 16 == 15)
           std::println(backup_dump);
       }

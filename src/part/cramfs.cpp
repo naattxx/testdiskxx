@@ -23,6 +23,7 @@
 #include <array>
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,9 +42,9 @@ static auto test_cramfs(const disk_t &disk_car, const struct cramfs_super *sb,
 auto check_cramfs(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, CRAMFS_SUPERBLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), CRAMFS_SUPERBLOCK_SIZE,
-                     partition.part_offset + 0x200) == CRAMFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, CRAMFS_SUPERBLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x200) ==
+      CRAMFS_SUPERBLOCK_SIZE)
   {
     if (test_cramfs(disk_car, std::start_lifetime_as<struct cramfs_super>(buffer.data()),
                     partition, verbose) == 0)
@@ -53,8 +54,8 @@ auto check_cramfs(disk_t &disk_car, partition_t &partition, const int verbose)
       return 0;
     }
   }
-  if (disk_car.pread(disk_car, buffer.data(), CRAMFS_SUPERBLOCK_SIZE,
-                     partition.part_offset) == CRAMFS_SUPERBLOCK_SIZE)
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) ==
+      CRAMFS_SUPERBLOCK_SIZE)
   {
     if (test_cramfs(disk_car, std::start_lifetime_as<struct cramfs_super>(buffer.data()),
                     partition, verbose) == 0)

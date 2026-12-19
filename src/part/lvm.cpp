@@ -88,9 +88,9 @@ static auto test_LVM(const disk_t &disk_car, const pv_disk_t *pv,
 auto check_LVM(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, LVM_PV_DISK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), LVM_PV_DISK_SIZE,
-                     partition.part_offset) != LVM_PV_DISK_SIZE)
+  std::array<std::byte, LVM_PV_DISK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      LVM_PV_DISK_SIZE)
   {
     return 1;
   }
@@ -163,9 +163,9 @@ static auto test_LVM2(const disk_t &disk_car,
 auto check_LVM2(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::array<unsigned char, DEFAULT_SECTOR_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), DEFAULT_SECTOR_SIZE,
-                     partition.part_offset + 0x200) != DEFAULT_SECTOR_SIZE)
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x200) !=
+      DEFAULT_SECTOR_SIZE)
   {
     return 1;
   }

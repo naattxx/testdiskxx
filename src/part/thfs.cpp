@@ -22,10 +22,12 @@
 #include <config.h>
 
 #include <cctype>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include "src/common.hpp"
 #include "src/intrf.hpp"
 #include "src/lang.h"
@@ -113,7 +115,9 @@ static auto HFS_HFSP_boot_sector_rescan(disk_t &disk_car,
   log_info("\nHFS_HFSP_boot_sector\n");
   log_partition(disk_car, partition);
   screen_buffer_add("Volume header\n");
-  if (disk_car.pread(disk_car, buffer_bs, HFSP_BOOT_SECTOR_SIZE,
+  if (disk_car.pread(disk_car,
+                     std::span(reinterpret_cast<std::byte *>(buffer_bs),
+                               HFSP_BOOT_SECTOR_SIZE),
                      partition.part_offset + 0x400) != HFSP_BOOT_SECTOR_SIZE)
   {
     screen_buffer_add("Bad: can't read HFS/HFS+ volume header.\n");
@@ -135,7 +139,7 @@ static auto HFS_HFSP_boot_sector_rescan(disk_t &disk_car,
   else
     screen_buffer_add("Bad\n");
   screen_buffer_add("\nBackup volume header\n");
-  if (disk_car.pread(disk_car, buffer_backup_bs, HFSP_BOOT_SECTOR_SIZE,
+  if (disk_car.pread(disk_car, std::span(reinterpret_cast<std::byte*>(buffer_backup_bs), HFSP_BOOT_SECTOR_SIZE),
                      partition.part_offset + partition.part_size - 0x400) !=
       HFSP_BOOT_SECTOR_SIZE)
   {
@@ -238,7 +242,9 @@ auto HFS_HFSP_boot_sector(disk_t &disk, partition_t &partition,
 #endif
       {
         log_info("copy original superblock over backup boot\n");
-        if (disk.pwrite(disk, buffer_bs, HFSP_BOOT_SECTOR_SIZE,
+        if (disk.pwrite(disk,
+                        std::span(reinterpret_cast<std::byte *>(buffer_bs),
+                                  HFSP_BOOT_SECTOR_SIZE),
                         partition.part_offset + partition.part_size - 0x400) !=
             HFSP_BOOT_SECTOR_SIZE)
         {
@@ -258,8 +264,12 @@ auto HFS_HFSP_boot_sector(disk_t &disk, partition_t &partition,
         log_info("copy backup superblock over main superblock\n");
         /* Reset information about backup boot sector */
         partition.sb_offset = 0;
-        if (disk.pwrite(disk, buffer_backup_bs, HFSP_BOOT_SECTOR_SIZE,
-                        partition.part_offset + 0x400) != HFSP_BOOT_SECTOR_SIZE)
+        if (disk.pwrite(
+                disk,
+                std::span(reinterpret_cast<std::byte *>(buffer_backup_bs),
+                          HFSP_BOOT_SECTOR_SIZE),
+                partition.part_offset + 0x400
+            ) != HFSP_BOOT_SECTOR_SIZE)
         {
           ; // display_message("Write error: Can't overwrite HFS/HFS+ main
             // volume header\n");

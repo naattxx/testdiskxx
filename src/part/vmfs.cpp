@@ -21,6 +21,7 @@
  */
 #include <array>
 #include <config.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -53,9 +54,9 @@ static auto test_VMFS(const disk_t &disk, const struct vmfs_volume *sb,
 }
 auto check_VMFS(disk_t &disk, partition_t &partition) -> int
 {
-  std::array<unsigned char, 2 * DEFAULT_SECTOR_SIZE> buffer;
-  if (disk.pread(disk, buffer.data(), 2 * DEFAULT_SECTOR_SIZE,
-                 partition.part_offset + 0x100000) != DEFAULT_SECTOR_SIZE)
+  std::array<std::byte, 2 * DEFAULT_SECTOR_SIZE> buffer;
+  if (disk.pread(disk, buffer, partition.part_offset + 0x100000) !=
+      DEFAULT_SECTOR_SIZE)
   {
     return 1;
   }

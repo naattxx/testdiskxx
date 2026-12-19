@@ -62,9 +62,9 @@ static auto test_LUKS(const disk_t &disk_car, const struct luks_phdr *sb,
 
 auto check_LUKS(disk_t &disk_car, partition_t &partition) -> int
 {
-  std::array<unsigned char, DEFAULT_SECTOR_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), DEFAULT_SECTOR_SIZE,
-                     partition.part_offset) != DEFAULT_SECTOR_SIZE)
+  std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      DEFAULT_SECTOR_SIZE)
   {
     return 1;
   }

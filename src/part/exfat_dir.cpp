@@ -24,6 +24,7 @@
 #include "src/unicode.hpp"
 #include <algorithm>
 #include <config.h>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <fstream>
@@ -65,12 +66,12 @@ static auto exfat_get_next_cluster(disk_t &disk_car,
                                    const uint64_t offset,
                                    const unsigned int cluster) -> unsigned int
 {
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.sector_size);
   unsigned int next_cluster;
   const auto *p32         = reinterpret_cast<const uint32_t *>(buffer.data());
   const uint64_t offset_s = cluster / (disk_car.sector_size / 4);
   const uint64_t offset_o = cluster % (disk_car.sector_size / 4);
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(), disk_car.sector_size,
+  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                         partition.part_offset + offset +
                                             offset_s * disk_car.sector_size),
                          disk_car.sector_size))
@@ -268,7 +269,12 @@ auto dir_partition_exfat_init(disk_t &disk, const partition_t &partition,
   set_secwest();
   /* Load boot sector */
   exfat_header = new struct exfat_super_block;
-  if (disk.pread(disk, exfat_header, EXFAT_BS_SIZE, partition.part_offset) !=
+  static_assert(sizeof(struct exfat_super_block)==EXFAT_BS_SIZE);
+  std::span<std::byte, EXFAT_BS_SIZE> buffer(
+      std::start_lifetime_as_array<std::byte>(exfat_header, EXFAT_BS_SIZE),
+      EXFAT_BS_SIZE
+  );
+  if (disk.pread(disk, buffer, partition.part_offset) !=
       EXFAT_BS_SIZE)
   {
     log_error("Can't read exFAT boot sector.");

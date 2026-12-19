@@ -25,6 +25,7 @@
 #include <array>
 #include <cctype>
 #include <config.h>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -396,12 +397,15 @@ auto fat_dir_struct::get_dir(disk_t &disk_car, const partition_t &partition,
                  (long unsigned)(start / fat_sector_size(fat_header)));
 #endif
       }
-      if (std::cmp_not_equal(disk_car.pread(disk_car,
-                                            buffer_dir.data() + static_cast<uint64_t>(
-                                                             cluster_size
-                                                         ) * nbr_cluster,
-                                            cluster_size, start),
-                             cluster_size))
+      if (std::cmp_not_equal(
+              disk_car.pread(disk_car,
+                             std::as_writable_bytes(std::span(buffer_dir))
+                                 .subspan(static_cast<uint64_t>(cluster_size) *
+                                              nbr_cluster,
+                                          cluster_size),
+                             start),
+              cluster_size
+          ))
       {
 #ifndef DISABLED_FOR_FRAMAC
         log_error("FAT: Can't read directory cluster.\n");
@@ -485,7 +489,10 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
                                             to_little_endian(fat_header->fat_length)) *
                                        disk_car.sector_size);
     if (std::cmp_not_equal(
-            disk_car.pread(disk_car, buffer_dir.data(), root_size, start), root_size
+            disk_car.pread(disk_car,
+                           std::as_writable_bytes(std::span(buffer_dir)),
+                           start),
+            root_size
         ))
     {
 #ifndef DISABLED_FOR_FRAMAC
@@ -502,14 +509,21 @@ auto dir_partition_fat_init(disk_t &disk_car, const partition_t &partition,
                             const int verbose)
     -> std::expected<dir_data_t*, dir_partition_t>
 {
-  static fat_boot_sector *buffer;
-  buffer = new struct fat_boot_sector;
-  if (disk_car.pread(disk_car, buffer, FAT1x_BOOT_SECTOR_SIZE, partition.part_offset) != FAT1x_BOOT_SECTOR_SIZE)
+  static fat_boot_sector *boot_sector;
+  boot_sector = new struct fat_boot_sector;
+  static_assert(sizeof(struct fat_boot_sector) == FAT1x_BOOT_SECTOR_SIZE);
+  std::span<std::byte, FAT1x_BOOT_SECTOR_SIZE> buffer(
+      std::start_lifetime_as_array<std::byte>(boot_sector,
+                                              FAT1x_BOOT_SECTOR_SIZE),
+      FAT1x_BOOT_SECTOR_SIZE
+  );
+  if (disk_car.pread(disk_car, buffer, partition.part_offset) !=
+      FAT1x_BOOT_SECTOR_SIZE)
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_error("Can't read FAT boot sector.\n");
 #endif
-    delete buffer;
+    delete boot_sector;
     return std::unexpected(DIR_PART_EIO);
   }
   set_secwest();
@@ -524,7 +538,7 @@ auto dir_partition_fat_init(disk_t &disk_car, const partition_t &partition,
   dir_data->verbose          = verbose;
   dir_data->capabilities     = CAPA_LIST::DELETED;
   dir_data->local_dir.clear();
-  dir_data->boot_sector = buffer;
+  dir_data->boot_sector = boot_sector;
   return {dir_data};
 }
 
@@ -597,8 +611,10 @@ auto fat_dir_struct::copy_file(disk_t &disk_car, const partition_t &partition,
                                fat_sector_size(fat_header);
     unsigned int toread  = block_size;
     toread               = std::min(toread, file_size);
-    if (std::cmp_not_equal(disk_car.pread(disk_car, buffer_file, toread, start),
-                           toread))
+    std::span buffer(
+        std::start_lifetime_as_array<std::byte>(buffer_file, toread), toread
+    );
+    if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, start), toread))
     {
 #ifndef DISABLED_FOR_FRAMAC
       log_error("fat_copy: Can't read cluster {}.\n", cluster);

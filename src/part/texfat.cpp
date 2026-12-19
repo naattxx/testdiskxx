@@ -55,7 +55,7 @@ auto exfat_boot_sectors::dump(const std::filesystem::path &path) const noexcept
       std::println(original_dump, "Superblock");
       for (auto [i, ch] : original.bootsector | std::views::enumerate)
       {
-        std::print(original_dump, "{:02X}", ch);
+        std::print(original_dump, "{:02X}", std::to_underlying(ch));
         if (i % 16 == 15)
           std::println(original_dump);
       }
@@ -92,7 +92,7 @@ auto exfat_boot_sectors::dump(const std::filesystem::path &path) const noexcept
       std::println(backup_dump, "Backup boot sector");
       for (auto [i, ch] : original.bootsector | std::views::enumerate)
       {
-        std::print(backup_dump, "{:02X}", ch);
+        std::print(backup_dump, "{:02X}", std::to_underlying(ch));
         if (i % 16 == 15)
           std::println(backup_dump);
       }
@@ -142,7 +142,7 @@ auto exfat_boot_sectors::scan(disk_t &disk, const partition_t &partition)
   log_partition(disk, partition);
 
   boot_sectors.original.bootsector.resize(bootsector_size);
-  if (disk.pread(disk, boot_sectors.original.bootsector.data(), bootsector_size,
+  if (disk.pread(disk, boot_sectors.original.bootsector,
                  partition.part_offset) != bootsector_size)
   {
     boot_sectors.original.bootsector_status =
@@ -160,7 +160,7 @@ auto exfat_boot_sectors::scan(disk_t &disk, const partition_t &partition)
   }
 
   boot_sectors.backup.bootsector.resize(bootsector_size);
-  if (disk.pread(disk, boot_sectors.backup.bootsector.data(), bootsector_size,
+  if (disk.pread(disk, boot_sectors.backup.bootsector,
                  partition.part_offset + bootsector_size) != bootsector_size)
   {
     boot_sectors.backup.bootsector_status =

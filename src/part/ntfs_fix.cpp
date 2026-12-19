@@ -41,8 +41,7 @@
 
 auto mft_state::fix_mft() -> std::string_view
 {
-  if (std::cmp_equal(disk.pwrite(disk, buffer_mftmirr.data(),
-                                 buffer_mftmirr.size(), mft_pos),
+  if (std::cmp_equal(disk.pwrite(disk, buffer_mftmirr, mft_pos),
                      buffer_mftmirr.size()))
   {
     disk.sync(disk);
@@ -52,8 +51,7 @@ auto mft_state::fix_mft() -> std::string_view
 }
 auto mft_state::fix_mft_mirror() -> std::string_view
 {
-  if (std::cmp_equal(disk.pwrite(disk, buffer_mft.data(), buffer_mft.size(),
-                                 mftmirr_pos),
+  if (std::cmp_equal(disk.pwrite(disk, buffer_mft, mftmirr_pos),
                      buffer_mft.size()))
   {
     disk.sync(disk);
@@ -83,7 +81,9 @@ auto mft_state::get(disk_t &disk, partition_t &partition, const int verbose,
   if (ntfs_header == nullptr)
     return std::unexpected("Run out of memory.");
 
-  if (disk.pread(disk, ntfs_header, DEFAULT_SECTOR_SIZE,
+  if (disk.pread(disk,
+                 std::span(reinterpret_cast<std::byte *>(ntfs_header),
+                           DEFAULT_SECTOR_SIZE),
                  partition.part_offset) != DEFAULT_SECTOR_SIZE)
   {
     delete ntfs_header;
@@ -137,9 +137,10 @@ auto mft_state::get(disk_t &disk, partition_t &partition, const int verbose,
   if (buffer_mft == nullptr)
     return std::unexpected("Run out of memory.");
 
-  if (std::cmp_not_equal(disk.pread(disk, buffer_mft, mftmirr_size_bytes,
-                                    mft_pos),
-                         mftmirr_size_bytes))
+  if (std::cmp_not_equal(
+          disk.pread(disk, std::span(buffer_mft, mftmirr_size_bytes), mft_pos),
+          mftmirr_size_bytes
+      ))
   {
     log_error("Can't read NTFS MFT.");
     delete[] buffer_mft;
@@ -151,9 +152,11 @@ auto mft_state::get(disk_t &disk, partition_t &partition, const int verbose,
     delete[] buffer_mft;
     return std::unexpected("Run out of memory.");
   }
-  if (std::cmp_not_equal(disk.pread(disk, buffer_mftmirr, mftmirr_size_bytes,
-                                    mftmirr_pos),
-                         mftmirr_size_bytes))
+  if (std::cmp_not_equal(
+          disk.pread(disk, std::span(buffer_mftmirr, mftmirr_size_bytes),
+                     mftmirr_pos),
+          mftmirr_size_bytes
+      ))
   {
     log_error("Can't read NTFS MFT mirror.");
     delete[] buffer_mftmirr;

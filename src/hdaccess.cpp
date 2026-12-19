@@ -21,11 +21,13 @@
  */
 #include <array>
 #include <config.h>
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -193,9 +195,9 @@ struct [[gnu::packed]] dosemu_image_header
     uint32_t dexeflags;
 };
 
-static auto file_pread(disk_t &disk_car, void *buf, const unsigned int count, const uint64_t offset) -> int;
-static auto file_pwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int;
-static auto file_nopwrite(disk_t &disk_car, [[maybe_unused]] const void *buf, const unsigned int count, const uint64_t offset) -> int;
+static auto file_pread(disk_t &disk_car, std::span<std::byte> buf, const uint64_t offset) -> int;
+static auto file_pwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int;
+static auto file_nopwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int;
 static auto file_sync(disk_t &disk_car) -> int;
 #ifndef DJGPP
 static auto compute_device_size(const int hd_h, const char *device, const int verbose,
@@ -1368,16 +1370,16 @@ static void file_clean(disk_t &disk)
 /*@
   @ requires \valid_read(disk);
   @ requires valid_disk(disk);
-  @ requires \valid((char *)buf + (0 .. count - 1));
+  @ requires \valid(buf.data() + (0 .. buf.size() - 1));
   @*/
-static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_t offset) -> int
 {
     long int ret;
     const int fd = (static_cast<const struct info_file_struct *>(disk.data))->handle;
 #ifdef __CYGWIN__
     if (lseek(fd, offset, SEEK_SET) < 0)
     {
-        log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, (unsigned)(count / disk.sector_size),
+        log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.sector_size,
                   (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
                   offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
         return -1;
@@ -1387,13 +1389,13 @@ static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int cou
            because it reads 60k each time, so lets call ReadFile directly */
         DWORD dwByteRead;
         HANDLE handle = (HANDLE)get_osfhandle(fd);
-        if (ReadFile(handle, buf, count, &dwByteRead, NULL) == 0)
+        if (ReadFile(handle, buf.data(), buf.size(), &dwByteRead, NULL) == 0)
         {
             LPVOID lpMsgBuf;
             DWORD dw = GetLastError();
             FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, NULL, dw,
                           MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, NULL);
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) ReadFile {}", fd, (unsigned)(count / disk.sector_size),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) ReadFile {}", fd, buf.size() / disk.sector_size,
                       (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), (char *)lpMsgBuf);
             LocalFree(lpMsgBuf);
@@ -1404,31 +1406,31 @@ static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int cou
 #elif defined(__MINGW32__) || defined(_WIN32)
     if (_lseeki64(fd, offset, SEEK_SET) < 0)
     {
-        log_error("file_pread({},{},buffer,{}({}/{}/{})) seek err {}", fd, (unsigned)(count / disk.sector_size),
+        log_error("file_pread({},{},buffer,{}({}/{}/{})) seek err {}", fd, buf.size() / disk.sector_size,
                   (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
                   offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
         return -1;
     }
-    ret = read(fd, buf, count);
+    ret = read(fd, buf.data(), buf.size());
 #else
 #ifdef HAVE_PREAD
-    ret = pread(fd, buf, count, offset);
+    ret = pread(fd, buf.data(), buf.size(), offset);
     if (ret < 0 && errno == ENOSYS)
 #endif
     {
         if (lseek(fd, offset, SEEK_SET) == static_cast<off_t>(-1))
         {
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, (unsigned)(count / disk.sector_size),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.sector_size,
                       (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
             return -1;
         }
-        ret = read(fd, buf, count);
+        ret = read(fd, buf.data(), buf.size());
     }
 #endif
-    if (std::cmp_not_equal(ret , count))
+    if (std::cmp_not_equal(ret , buf.size()))
     {
-        if (offset + count <= disk.disk_size && offset + count <= disk.disk_real_size)
+        if (offset + buf.size() <= disk.disk_size && offset + buf.size() <= disk.disk_real_size)
         {
             std::string read_err;
             if (ret < 0)
@@ -1437,16 +1439,16 @@ static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int cou
                 read_err = "read after end of file";
             else
                 read_err = "Partial read";
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) read err: {}", fd, (unsigned)(count / disk.sector_size),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) read err: {}", fd, buf.size() / disk.sector_size,
                       (long unsigned)(offset / disk.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), read_err);
         }
         if (ret <= 0)
         {
-            memset(buf, 0, count);
+            memset(buf.data(), 0, buf.size());
             return -1;
         }
-        memset(static_cast<char *>(buf) + ret, 0, count - ret);
+        memset(buf.data() + ret, 0, buf.size() - ret);
     }
 #ifdef HDCLONE
     if (ret > 0)
@@ -1454,7 +1456,7 @@ static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int cou
         const int handle_clone = ((const struct info_file_struct *)disk->data)->handle_clone;
         if (handle_clone > 0)
         {
-            pwrite(handle_clone, buf, ret, offset);
+            pwrite(handle_clone, buf.data(), ret, offset);
             //      fdatasync(handle_clone);
         }
     }
@@ -1467,13 +1469,14 @@ static auto file_pread_aux(const disk_t &disk, void *buf, const unsigned int cou
   @ requires valid_disk(disk_car);
   @ requires disk_car->sector_size > 0;
   @ requires disk_car->offset < 0x2000000000000;
-  @ requires 0 < count < 0x2000000000000;
+  @ requires buf.size() < 0x2000000000000;
   @ requires offset < 0x2000000000000;
-  @ requires \valid((char *)buf + (0 .. count-1));
+  @ requires \valid(buf.data() + (0 .. buf.size()-1));
   @*/
-static auto file_pread(disk_t &disk_car, void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_pread(disk_t &disk_car, std::span<std::byte> buf,
+                       const uint64_t offset) -> int
 {
-    return align_pread(&file_pread_aux, disk_car, buf, count, offset);
+    return align_pread(&file_pread_aux, disk_car, buf, offset);
 }
 
 /*@
@@ -1481,16 +1484,16 @@ static auto file_pread(disk_t &disk_car, void *buf, const unsigned int count, co
   @ requires valid_disk(disk_car);
   @ requires disk_car->sector_size > 0;
   @ requires disk_car->offset < 0x2000000000000;
-  @ requires 0 < count < 0x2000000000000;
+  @ requires buf.size() < 0x2000000000000;
   @ requires offset < 0x2000000000000;
-  @ requires \valid_read((char *)buf + (0 .. count-1));
+  @ requires \valid_read(buf.data() + (0 .. buf.size()-1));
   @*/
-static auto file_pwrite_aux(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_pwrite_aux(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int
 {
     int fd = (static_cast<struct info_file_struct *>(disk_car.data))->handle;
     long int ret;
 #if defined(HAVE_PWRITE) && !defined(__CYGWIN__)
-    ret = pwrite(fd, buf, count, offset);
+    ret = pwrite(fd, buf.data(), buf.size(), offset);
     if (ret < 0 && errno == ENOSYS)
 #endif
     {
@@ -1498,7 +1501,7 @@ static auto file_pwrite_aux(disk_t &disk_car, const void *buf, const unsigned in
         if (_lseeki64(fd, offset, SEEK_SET) == -1)
         {
             log_error("file_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", fd,
-                      (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                       strerror(errno));
             return -1;
@@ -1507,18 +1510,18 @@ static auto file_pwrite_aux(disk_t &disk_car, const void *buf, const unsigned in
         if (lseek(fd, offset, SEEK_SET) == -1)
         {
             log_error("file_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", fd,
-                      (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                       strerror(errno));
             return -1;
         }
 #endif
-        ret = write(fd, buf, count);
+        ret = write(fd, buf.data(), buf.size());
     }
     disk_car.write_used = true;
-    if (std::cmp_not_equal(ret , count))
+    if (std::cmp_not_equal(ret , buf.size()))
     {
-        log_error("file_pwrite({},{},buffer,{}({}/{}/{})) write err {}", fd, (unsigned)(count / disk_car.sector_size),
+        log_error("file_pwrite({},{},buffer,{}({}/{}/{})) write err {}", fd, buf.size() / disk_car.sector_size,
                   (long unsigned)(offset / disk_car.sector_size), offset2cylinder(disk_car, offset),
                   offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (ret < 0 ? strerror(errno) : "File truncated"));
@@ -1531,13 +1534,14 @@ static auto file_pwrite_aux(disk_t &disk_car, const void *buf, const unsigned in
   @ requires \valid(disk_car);
   @ requires disk_car->sector_size > 0;
   @ requires disk_car->offset < 0x2000000000000;
-  @ requires 0 < count < 0x2000000000000;
+  @ requires buf.size() < 0x2000000000000;
   @ requires offset < 0x2000000000000;
-  @ requires \valid_read((char *)buf + (0 .. count-1));
+  @ requires \valid_read(buf.data() + (0 .. buf.size()-1));
   @*/
-static auto file_pwrite(disk_t &disk_car, const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_pwrite(disk_t &disk_car, std::span<const std::byte> buf,
+                        const uint64_t offset) -> int
 {
-    return align_pwrite(&file_pread_aux, &file_pwrite_aux, disk_car, buf, count, offset);
+    return align_pwrite(&file_pread_aux, &file_pwrite_aux, disk_car, buf, offset);
 }
 
 /*@
@@ -1545,15 +1549,15 @@ static auto file_pwrite(disk_t &disk_car, const void *buf, const unsigned int co
   @ requires valid_disk(disk_car);
   @ requires disk_car->sector_size > 0;
   @ requires disk_car->offset < 0x2000000000000;
-  @ requires 0 < count < 0x2000000000000;
+  @ requires buf.size() < 0x2000000000000;
   @ requires offset < 0x2000000000000;
-  @ requires \valid_read((char *)buf + (0 .. count-1));
+  @ requires \valid_read(buf.data() + (0 .. buf.size()-1));
   @*/
-static auto file_nopwrite(disk_t &disk_car, [[maybe_unused]] const void *buf, const unsigned int count, const uint64_t offset) -> int
+static auto file_nopwrite(disk_t &disk_car, std::span<const std::byte> buf, const uint64_t offset) -> int
 {
     auto *data = static_cast<struct info_file_struct *>(disk_car.data);
     log_warning("file_nopwrite({},{},buffer,{}({}/{}/{})) write refused", data->handle,
-                (unsigned)(count / disk_car.sector_size), (long unsigned)(offset / disk_car.sector_size),
+                buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
                 offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     return -1;
 }
@@ -1951,11 +1955,11 @@ void disk_t::update_geometry()
 {
     if (autodetect)
     {
-        std::vector<unsigned char> buffer(sector_size);
-        if (std::cmp_equal(pread(*this, buffer.data(), sector_size, 0), sector_size))
+        std::vector<std::byte> buffer(sector_size);
+        if (std::cmp_equal(pread(*this, buffer, 0), sector_size))
         {
             log_trace("autoset_geometry");
-            autoset_geometry(buffer.data(), 1);
+            autoset_geometry(reinterpret_cast<unsigned char *>(buffer.data()), 1);
         }
     }
 #ifdef DJGPP

@@ -22,6 +22,7 @@
 
 #include <config.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib> /* free */
 #include <cstring>
@@ -92,8 +93,8 @@ auto recover_HPFS(const disk_t &disk_car,
 auto check_HPFS(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::vector<unsigned char> buffer(disk_car.sector_size);
-  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer.data(), disk_car.sector_size,
+  std::vector<std::byte> buffer(disk_car.sector_size);
+  if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                         partition.part_offset),
                          disk_car.sector_size))
   {

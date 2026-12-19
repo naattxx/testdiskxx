@@ -62,9 +62,9 @@ static auto test_BeFS(const disk_t &disk_car,
 
 auto check_BeFS(disk_t &disk_car, partition_t &partition) -> int
 {
-  std::array<unsigned char, BFS_SUPERBLOCK_SIZE> buffer;
-  if (disk_car.pread(disk_car, buffer.data(), BFS_SUPERBLOCK_SIZE,
-                     partition.part_offset + 0x200) != BFS_SUPERBLOCK_SIZE)
+  std::array<std::byte, BFS_SUPERBLOCK_SIZE> buffer;
+  if (disk_car.pread(disk_car, buffer, partition.part_offset + 0x200) !=
+      BFS_SUPERBLOCK_SIZE)
   {
     return 1;
   }

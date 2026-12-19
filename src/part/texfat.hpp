@@ -22,6 +22,7 @@
 #ifndef _TEXFAT_H
 #define _TEXFAT_H
 #include "src/common.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -45,7 +46,7 @@ class exfat_boot_sectors
     status bootsector_status;
 
   public:
-    std::vector<unsigned char> bootsector;
+    std::vector<std::byte> bootsector;
     [[nodiscard]] auto status_text() const noexcept -> std::string_view;
   };
 

@@ -20,6 +20,8 @@
 
  */
 #include <config.h>
+#include <cstddef>
+#include <span>
 #include <string>
 
 #ifdef DISABLED_FOR_FRAMAC
@@ -77,9 +79,9 @@ extern const arch_fnct_t arch_none;
 static auto fewf_description(disk_t &disk) -> std::string_view;
 static auto fewf_description_short(disk_t &disk) -> std::string_view;
 static void fewf_clean(disk_t &disk);
-static auto fewf_pread(disk_t &disk, void *buffer, const unsigned int count, const uint64_t offset) -> int;
-static auto fewf_nopwrite(disk_t &disk, const void *buffer, const unsigned int count, const uint64_t offset) -> int;
-static auto fewf_pwrite(disk_t &disk, const void *buffer, const unsigned int count, const uint64_t offset) -> int;
+static auto fewf_pread(disk_t &disk, std::span<std::byte> buffer, const uint64_t offset) -> int;
+static auto fewf_nopwrite(disk_t &disk, std::span<const std::byte> buffer, const uint64_t offset) -> int;
+static auto fewf_pwrite(disk_t &disk, std::span<const std::byte> buffer, const uint64_t offset) -> int;
 static auto fewf_sync(disk_t &disk) -> int;
 
 struct info_fewf_struct
@@ -479,7 +481,8 @@ static auto fewf_sync(disk_t &disk) -> int
   return -1;
 }
 
-static auto fewf_pread(disk_t &disk, void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto fewf_pread(disk_t &disk, std::span<std::byte> buffer,
+                       const uint64_t offset) -> int
 {
   auto *data=static_cast<struct info_fewf_struct *>(disk.data);
   int64_t taille;
@@ -487,25 +490,25 @@ static auto fewf_pread(disk_t &disk, void *buffer, const unsigned int count, con
 #ifdef HAVE_LIBEWF_HANDLE_READ_BUFFER_AT_OFFSET
   taille = libewf_handle_read_buffer_at_offset(
             data->handle,
-            buffer,
-            count,
+            buffer.data(),
+            buffer.size(),
             offset,
             NULL );
 #else
   taille = libewf_handle_read_random(
             data->handle,
-            buffer,
-            count,
+            buffer.data(),
+            buffer.size(),
             offset,
             nullptr );
 #endif
 #else
-  taille=libewf_read_random(data->handle, buffer, count, offset);
+  taille=libewf_read_random(data->handle, buffer.data(), buffer.size(), offset);
 #endif
-  if(std::cmp_not_equal(taille,count))
+  if(std::cmp_not_equal(taille,buffer.size()))
   {
     log_error("fewf_pread(xxx,{},buffer,{}({}/{}/{})) read err: ",
-	(unsigned)(count/disk.sector_size), (long unsigned)(offset/disk.sector_size),
+	buffer.size()/disk.sector_size, offset/disk.sector_size,
 	offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset));
     if(taille<0)
       log_error("{}", strerror(errno));
@@ -519,7 +522,8 @@ static auto fewf_pread(disk_t &disk, void *buffer, const unsigned int count, con
   return taille;
 }
 
-static auto fewf_pwrite(disk_t &disk, const void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto fewf_pwrite(disk_t &disk, std::span<const std::byte> buffer,
+                        const uint64_t offset) -> int
 {
   auto *data=static_cast<struct info_fewf_struct *>(disk.data);
   int64_t taille;
@@ -527,25 +531,25 @@ static auto fewf_pwrite(disk_t &disk, const void *buffer, const unsigned int cou
 #ifdef HAVE_LIBEWF_HANDLE_WRITE_BUFFER_AT_OFFSET
   taille = libewf_handle_write_buffer_at_offset(
             data->handle,
-            buffer,
-            count,
+            buffer.data(),
+            buffer.size(),
             offset,
             NULL );
 #else
   taille = libewf_handle_write_random(
             data->handle,
-            buffer,
-            count,
+            buffer.data(),
+            buffer.size(),
             offset,
             nullptr );
 #endif
 #else
-  taille=libewf_write_random(data->handle, buffer, count, offset);
+  taille=libewf_write_random(data->handle, buffer.data(), buffer.size(), offset);
 #endif
-  if(std::cmp_not_equal(taille,count))
+  if(std::cmp_not_equal(taille,buffer.size()))
   {
     log_error("fewf_pwrite(xxx,{},buffer,{}({}/{}/{})) write err: {}",
-    	(unsigned)(count/disk.sector_size), (long unsigned)(offset/disk.sector_size),
+    	buffer.size()/disk.sector_size, (long unsigned)(offset/disk.sector_size),
     	offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset),
     	strerror(errno)
     );
@@ -554,10 +558,11 @@ static auto fewf_pwrite(disk_t &disk, const void *buffer, const unsigned int cou
   return taille;
 }
 
-static auto fewf_nopwrite(disk_t &disk, const void *buffer, const unsigned int count, const uint64_t offset) -> int
+static auto fewf_nopwrite(disk_t &disk, std::span<const std::byte> buffer,
+                          const uint64_t offset) -> int
 {
   log_error("fewf_nopwrite(xx,{},buffer,{}({}/{}/{})) write refused",
-      (unsigned)(count/disk.sector_size), (long unsigned)(offset/disk.sector_size),
+      buffer.size()/disk.sector_size, (long unsigned)(offset/disk.sector_size),
       offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset));
   return -1;
 }

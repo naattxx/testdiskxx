@@ -22,6 +22,8 @@
 #ifndef _ANALYSE_H
 #define _ANALYSE_H
 #include "src/common.hpp"
+#include <cstddef>
+#include <span>
 
     /*@
       @ requires \valid(disk_car);
@@ -31,7 +33,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_0(const unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_type_0(const std::byte *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
                       const bool dump_ind) -> int;
 
     /*@
@@ -42,7 +44,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_1(const unsigned char *buffer, const disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_type_1(const std::byte *buffer, const disk_t &disk_car, partition_t &partition, const int verbose,
                       const bool dump_ind) -> int;
 
     /*@
@@ -53,7 +55,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_2(const unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_type_2(const std::byte *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
                       const bool dump_ind) -> int;
 
     /*@
@@ -64,8 +66,9 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_8(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
-                      const bool dump_ind) -> int;
+    auto search_type_8(std::span<std::byte, 8 * DEFAULT_SECTOR_SIZE> buffer,
+                       disk_t &disk_car, partition_t &partition,
+                       const int verbose, const bool dump_ind) -> int;
 
     /*@
       @ requires \valid(disk_car);
@@ -75,8 +78,11 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_16(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
-                       const bool dump_ind) -> int;
+    auto search_type_16(
+        std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer,
+        disk_t &disk_car, partition_t &partition, const int verbose,
+        const bool dump_ind
+    ) -> int;
 
     /*@
       @ requires \valid(disk_car);
@@ -86,8 +92,11 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_64(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
-                       const bool dump_ind) -> int;
+    auto search_type_64(
+        std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer,
+        disk_t &disk_car, partition_t &partition, const int verbose,
+        const bool dump_ind
+    ) -> int;
 
     /*@
       @ requires \valid(disk_car);
@@ -97,8 +106,11 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_128(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
-                        const bool dump_ind) -> int;
+    auto search_type_128(
+        std::span<std::byte, 11 * DEFAULT_SECTOR_SIZE> buffer,
+        disk_t &disk_car, partition_t &partition, const int verbose,
+        const bool dump_ind
+    ) -> int;
 
     /*@
       @ requires \valid(disk_car);
@@ -108,8 +120,11 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_type_2048(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
-                         const bool dump_ind) -> int;
+    auto search_type_2048(
+        std::span<std::byte, 2 * DEFAULT_SECTOR_SIZE> buffer,
+        disk_t &disk_car, partition_t &partition, const int verbose,
+        const bool dump_ind
+    ) -> int;
 
     /*@
       @ requires \valid(disk);
@@ -119,7 +134,7 @@
       @ requires \separated(buffer, disk, partition);
       @ decreases 0;
       @*/
-    auto search_exFAT_backup(unsigned char *buffer, disk_t &disk, partition_t &partition) -> int;
+    auto search_exFAT_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer, disk_t &disk, partition_t &partition) -> int;
 
     /*@
       @ requires \valid(disk_car);
@@ -129,7 +144,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_FAT_backup(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_FAT_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer, disk_t &disk_car, partition_t &partition, const int verbose,
                           const bool dump_ind) -> int;
 
     /*@
@@ -140,7 +155,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_HFS_backup(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_HFS_backup(std::byte *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
                           const bool dump_ind) -> int;
 
     /*@
@@ -151,7 +166,7 @@
       @ requires \separated(buffer, disk_car, partition);
       @ decreases 0;
       @*/
-    auto search_NTFS_backup(unsigned char *buffer, disk_t &disk_car, partition_t &partition, const int verbose,
+    auto search_NTFS_backup(std::span<std::byte, DEFAULT_SECTOR_SIZE> buffer, disk_t &disk_car, partition_t &partition, const int verbose,
                            const bool dump_ind) -> int;
 
     /*@

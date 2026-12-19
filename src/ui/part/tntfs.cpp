@@ -66,8 +66,7 @@ auto ntfs_boot_sector_menu(disk_t &disk, partition_t &partition,
                   {
                     log_info("copy original boot sector over backup boot");
                     if (disk.pwrite(
-                            disk, boot_sectors.original.bootsector.data(),
-                            NTFS_BOOT_SECTOR_SIZE,
+                            disk, boot_sectors.original.bootsector,
                             partition.part_offset + partition.part_size -
                                 disk.sector_size
                         ) != NTFS_BOOT_SECTOR_SIZE)
@@ -95,8 +94,7 @@ auto ntfs_boot_sector_menu(disk_t &disk, partition_t &partition,
                     /* Reset information about backup boot sector */
                     partition.sb_offset = 0;
 
-                    if (disk.pwrite(disk, boot_sectors.backup.bootsector.data(),
-                                    NTFS_BOOT_SECTOR_SIZE,
+                    if (disk.pwrite(disk, boot_sectors.backup.bootsector,
                                     partition.part_offset) !=
                         NTFS_BOOT_SECTOR_SIZE)
                     {
