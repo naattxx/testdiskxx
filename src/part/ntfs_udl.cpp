@@ -842,11 +842,11 @@ static auto create_pathname(const char *dir, const char *dir2, const char *name,
     {
       char *streaml = gen_local_filename(stream);
       snprintf(buffer, bufsize, "%s/%s/%s:%s", dir, dir2l, namel, streaml);
-      delete streaml;
+      delete[] streaml;
     }
     else
       snprintf(buffer, bufsize, "%s/%s/%s", dir, dir2l, namel);
-    delete dir2l;
+    delete[] dir2l;
   }
   else
   {
@@ -854,12 +854,12 @@ static auto create_pathname(const char *dir, const char *dir2, const char *name,
     {
       char *streaml = gen_local_filename(stream);
       snprintf(buffer, bufsize, "%s/%s:%s", dir, namel, streaml);
-      delete streaml;
+      delete[] streaml;
     }
     else
       snprintf(buffer, bufsize, "%s/%s", dir, namel);
   }
-  delete namel;
+  delete[] namel;
   return strlen(buffer);
 }
 
