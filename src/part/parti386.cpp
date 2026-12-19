@@ -75,11 +75,10 @@ static auto is_extended(const unsigned int part_type) -> bool;
   @*/
 static auto test_structure_i386(const list_part_t &list_part) -> int;
 
-#define pt_offset_const(b, n)                                          \
-  ((const struct partition_dos *)((b) + 0x1be +                        \
-                                  (n) * sizeof(struct partition_dos)))
-#define pt_offset(b, n)                                                        \
-  ((struct partition_dos *)((b) + 0x1be + (n) * sizeof(struct partition_dos)))
+#define pt_offset_const(b, n)                         \
+  ((const struct partition_dos *)((b) + 0x1BE) + (n))
+#define pt_offset(b, n)                         \
+  ((struct partition_dos *)((b) + 0x1BE) + (n))
 
 struct partition_dos
 {
