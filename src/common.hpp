@@ -51,7 +51,7 @@ struct [[gnu::packed]] efi_guid_t
     }
 };
 
-#define DEFAULT_SECTOR_SIZE 0x200u
+constexpr int DEFAULT_SECTOR_SIZE {0x200};
 
 /* PARTITION TYPE */
 #define P_NO_OS 0x00
