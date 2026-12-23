@@ -500,11 +500,6 @@ static auto get_geometry_from_i386mbr(const unsigned char *buffer,
     log_trace("get_geometry_from_i386mbr");
   }
 #endif
-  if ((buffer[0x1FE] != static_cast<unsigned char>(0x55)) ||
-      (buffer[0x1FF] != static_cast<unsigned char>(0xAA)))
-  {
-    return 1;
-  }
   /*@ loop assigns i, geometry->cylinders, geometry->heads_per_cylinder,
    * geometry->sectors_per_head; */
   for (i = 0; i < 4; i++)
@@ -576,7 +571,6 @@ static auto read_part_i386(disk_t &disk_car, const int verbose,
                            const int saveheader) -> list_part_t
 {
   unsigned int i;
-  CHSgeometry_t geometry;
   list_part_t new_list_part;
   std::vector<unsigned char> buffer(disk_car.sector_size);
   /*@ assert valid_list_part(new_list_part); */
@@ -590,10 +584,8 @@ static auto read_part_i386(disk_t &disk_car, const int verbose,
     screen_buffer_add(msg_PART_RD_ERR);
     return new_list_part;
   }
-  geometry.cylinders          = 0;
-  geometry.heads_per_cylinder = 0;
-  geometry.sectors_per_head   = 0;
-  if (get_geometry_from_i386mbr(buffer.data(), verbose, &geometry) != 0)
+  if ((buffer[0x1FE] != static_cast<unsigned char>(0x55)) ||
+      (buffer[0x1FF] != static_cast<unsigned char>(0xAA)))
   {
     screen_buffer_add(msg_TBL_NMARK);
     return new_list_part;
