@@ -717,7 +717,7 @@ struct CHS_t
 {
     unsigned long int cylinder;
     unsigned int head;
-    unsigned int sector;
+    unsigned int sector; // starting from 1
     CHS_t() = default;
     CHS_t(const unsigned long int c, const unsigned int h, const unsigned int s)
         : cylinder(c), head(h), sector(s)
