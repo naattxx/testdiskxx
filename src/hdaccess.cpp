@@ -1599,12 +1599,7 @@ void disk_t::autoset_geometry(const unsigned char *buffer, const int verbose) no
     if (arch->get_geometry_from_mbr != nullptr)
     {
         /*@ assert \valid_function(arch->get_geometry_from_mbr); */
-        CHSgeometry_t geometry;
-        geometry.cylinders = 0;
-        geometry.heads_per_cylinder = 0;
-        geometry.sectors_per_head = 0;
-        geometry.bytes_per_sector = 0;
-        arch->get_geometry_from_mbr(buffer, verbose, &geometry);
+        CHSgeometry_t geometry = arch->get_geometry_from_mbr(buffer, verbose);
         autodetect = true;
         if (geometry.heads_per_cylinder > 0 && geometry.heads_per_cylinder <= 255 && geometry.sectors_per_head > 0 &&
             geometry.sectors_per_head <= 63)

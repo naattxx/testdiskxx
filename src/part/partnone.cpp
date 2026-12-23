@@ -94,8 +94,7 @@ static auto check_part_none(disk_t &disk_car, const int verbose,
   geometry->bytes_per_sector;
   @*/
 static auto get_geometry_from_nonembr(const unsigned char *buffer,
-                                      const int verbose,
-                                      CHSgeometry_t *geometry) -> int;
+                                      const int verbose) -> CHSgeometry_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -245,29 +244,27 @@ static auto get_part_type_none(const partition_t &partition) -> unsigned int
 }
 
 static auto get_geometry_from_nonembr(const unsigned char *buffer,
-                                      const int verbose,
-                                      CHSgeometry_t *geometry) -> int
+                                      const int verbose) -> CHSgeometry_t
 {
-  {
+    CHSgeometry_t geometry{};
     /* Ugly hack to get geometry from FAT and NTFS */
     const auto *fat_header =
         std::start_lifetime_as<struct fat_boot_sector>(buffer);
     /*@ assert \valid_read(fat_header); */
     if ((to_little_endian(fat_header->marker) == 0xAA55) &&
         (to_little_endian(fat_header->secs_track) > 0 &&
-         to_little_endian(fat_header->secs_track) <= 63 &&
-         to_little_endian(fat_header->heads) > 0 &&
-         to_little_endian(fat_header->heads) <= 255 &&
-         fat_sector_size(fat_header) > 0 &&
-         fat_sector_size(fat_header) % 512 == 0))
+          to_little_endian(fat_header->secs_track) <= 63 &&
+          to_little_endian(fat_header->heads) > 0 &&
+          to_little_endian(fat_header->heads) <= 255 &&
+          fat_sector_size(fat_header) > 0 &&
+          fat_sector_size(fat_header) % 512 == 0))
 
     {
-      geometry->sectors_per_head   = to_little_endian(fat_header->secs_track);
-      geometry->heads_per_cylinder = to_little_endian(fat_header->heads);
-      geometry->bytes_per_sector   = fat_sector_size(fat_header);
+      geometry.sectors_per_head   = to_little_endian(fat_header->secs_track);
+      geometry.heads_per_cylinder = to_little_endian(fat_header->heads);
+      geometry.bytes_per_sector   = fat_sector_size(fat_header);
     }
-  }
-  return 0;
+  return geometry;
 }
 
 static auto read_part_none(disk_t &disk, const int verbose,

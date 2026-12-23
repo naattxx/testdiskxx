@@ -60,8 +60,7 @@ static auto check_part_sun(disk_t &disk_car, const int verbose,
   geometry->cylinders;
   @*/
 static auto get_geometry_from_sunmbr(const unsigned char *buffer,
-                                     const int verbose, CHSgeometry_t *geometry)
-    -> int;
+                                     const int verbose) -> CHSgeometry_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -183,9 +182,9 @@ static auto get_part_type_sun(const partition_t &partition) -> unsigned int
 }
 
 static auto get_geometry_from_sunmbr(const unsigned char *buffer,
-                                     const int verbose, CHSgeometry_t *geometry)
-    -> int
+                                     const int verbose) -> CHSgeometry_t
 {
+  CHSgeometry_t geometry{};
   const auto *sunlabel = reinterpret_cast<const sun_disklabel *>(buffer);
 #ifndef DISABLED_FOR_FRAMAC
   if (verbose > 1)
@@ -193,17 +192,17 @@ static auto get_geometry_from_sunmbr(const unsigned char *buffer,
     log_trace("get_geometry_from_sunmbr");
   }
 #endif
-  geometry->cylinders          = 0;
-  geometry->heads_per_cylinder = to_big_endian(sunlabel->ntrks);
-  geometry->sectors_per_head   = to_big_endian(sunlabel->nsect);
+  geometry.cylinders          = 0;
+  geometry.heads_per_cylinder = to_big_endian(sunlabel->ntrks);
+  geometry.sectors_per_head   = to_big_endian(sunlabel->nsect);
 #ifndef DISABLED_FOR_FRAMAC
-  if (geometry->sectors_per_head > 0)
+  if (geometry.sectors_per_head > 0)
   {
     log_info("Geometry from SUN MBR: head={} sector={}",
-             geometry->heads_per_cylinder, geometry->sectors_per_head);
+             geometry.heads_per_cylinder, geometry.sectors_per_head);
   }
 #endif
-  return 0;
+  return geometry;
 }
 
 static auto read_part_sun(disk_t &disk_car, const int verbose,

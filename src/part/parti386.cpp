@@ -115,17 +115,9 @@ static void log_dos_entry(const struct partition_dos *);
 
 /*@
   @ requires \valid_read(buffer + (0 .. 0x200-1));
-  @ requires \valid(geometry);
-  @ requires \separated(buffer + (0 .. 0x200-1), geometry);
-  @ requires geometry->cylinders==0;
-  @ requires geometry->heads_per_cylinder==0;
-  @ requires geometry->sectors_per_head==0;
   @*/
-// assigns geometry->sectors_per_head, geometry->heads_per_cylinder,
-// geometry->bytes_per_sector;
 static auto get_geometry_from_i386mbr(const unsigned char *buffer,
-                                      const int verbose,
-                                      CHSgeometry_t *geometry) -> int;
+                                      const int verbose) -> CHSgeometry_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -490,9 +482,9 @@ static void set_start_sect(struct partition_dos *p, unsigned int start_sect)
 }
 
 static auto get_geometry_from_i386mbr(const unsigned char *buffer,
-                                      const int verbose,
-                                      CHSgeometry_t *geometry) -> int
+                                      const int verbose) -> CHSgeometry_t
 {
+  CHSgeometry_t geometry{};
   unsigned int i;
 #ifndef DISABLED_FOR_FRAMAC
   if (verbose > 1)
@@ -507,41 +499,41 @@ static auto get_geometry_from_i386mbr(const unsigned char *buffer,
     const struct partition_dos *p = pt_offset_const(buffer, i);
     if (p->sys_ind != 0)
     {
-      geometry->cylinders =
-          std::max<unsigned long>(geometry->cylinders, e_cyl(p) + 1);
-      geometry->heads_per_cylinder =
-          std::max(geometry->heads_per_cylinder,
+      geometry.cylinders =
+          std::max<unsigned long>(geometry.cylinders, e_cyl(p) + 1);
+      geometry.heads_per_cylinder =
+          std::max(geometry.heads_per_cylinder,
                    static_cast<unsigned int>(p->end_head) + 1);
-      geometry->sectors_per_head = std::max(geometry->sectors_per_head, e_sect(p));
+      geometry.sectors_per_head = std::max(geometry.sectors_per_head, e_sect(p));
     }
   }
-  if (geometry->sectors_per_head == 32 ||
-      (geometry->sectors_per_head == 63 &&
-       (geometry->heads_per_cylinder == 16 ||
-        geometry->heads_per_cylinder == 32 ||
-        geometry->heads_per_cylinder == 64 ||
-        geometry->heads_per_cylinder == 128 ||
-        geometry->heads_per_cylinder == 240 ||
-        geometry->heads_per_cylinder == 255)))
+  if (geometry.sectors_per_head == 32 ||
+      (geometry.sectors_per_head == 63 &&
+       (geometry.heads_per_cylinder == 16 ||
+        geometry.heads_per_cylinder == 32 ||
+        geometry.heads_per_cylinder == 64 ||
+        geometry.heads_per_cylinder == 128 ||
+        geometry.heads_per_cylinder == 240 ||
+        geometry.heads_per_cylinder == 255)))
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_info("Geometry from i386 MBR: head={} sector={}",
-             geometry->heads_per_cylinder, geometry->sectors_per_head);
+             geometry.heads_per_cylinder, geometry.sectors_per_head);
 #endif
   }
   else
   {
 #ifndef DISABLED_FOR_FRAMAC
-    if (geometry->sectors_per_head > 0)
+    if (geometry.sectors_per_head > 0)
       log_warning("Geometry from i386 MBR: head={} sector={}",
-                  geometry->heads_per_cylinder, geometry->sectors_per_head);
+                  geometry.heads_per_cylinder, geometry.sectors_per_head);
 #endif
     /* Don't trust the geometry */
-    geometry->cylinders          = 0;
-    geometry->heads_per_cylinder = 0;
-    geometry->sectors_per_head   = 0;
+    geometry.cylinders          = 0;
+    geometry.heads_per_cylinder = 0;
+    geometry.sectors_per_head   = 0;
   }
-  return 0;
+  return geometry;
 }
 
 static void init_part_order_i386(const disk_t &disk_car, list_part_t &list_part)
