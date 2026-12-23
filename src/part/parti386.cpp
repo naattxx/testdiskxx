@@ -294,14 +294,6 @@ static auto get_partition_typename_i386_aux(const unsigned int part_type_i386)
   @*/
 static auto get_part_type_i386(const partition_t &partition) -> unsigned int;
 
-/*@
-  @ requires \valid_read(disk_car);
-  @ assigns \nothing;
-  @*/
-static auto C_H_S2offset(const disk_t &disk_car, const unsigned int C,
-                         const unsigned int H, const unsigned int S)
-    -> uint64_t;
-
 static constexpr auto i386_sys_types{
     std::to_array<const systypes>({
                                    {.part_type = P_NO_OS, .name = "No partition"},
@@ -431,15 +423,6 @@ extern const arch_fnct_t arch_i386 = {
     .get_partition_typename = &get_partition_typename_i386,
     .is_part_known          = &is_part_known_i386,
 };
-
-static auto C_H_S2offset(const disk_t &disk_car, const unsigned int C,
-                         const unsigned int H, const unsigned int S) -> uint64_t
-{
-  return ((static_cast<uint64_t>(C) * disk_car.geom.heads_per_cylinder + H) *
-              disk_car.geom.sectors_per_head +
-          S - 1) *
-         disk_car.sector_size;
-}
 
 static auto get_part_type_i386(const partition_t &partition) -> unsigned int
 {
@@ -1154,7 +1137,8 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
         CHS_t nextext_start;
         bloc_nextext.part_offset =
             std::next(element)->part_offset - disk_car.sector_size;
-        offset2CHS(disk_car, bloc_nextext.part_offset, &nextext_start);
+        nextext_start = CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                           bloc_nextext.part_offset);
         if (nextext_start.sector != disk_car.geom.sectors_per_head)
         {
           if (nextext_start.head > 0)
@@ -1169,36 +1153,37 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
         if (verbose > 1)
           ; // log_verbose("nextext_start {}/{}/{} {} ? {}",
             // nextext_start.cylinder,nextext_start.head,nextext_start.sector,
-            //     (long
-            //     unsigned)(CHS2offset(disk_car,&nextext_start)/disk_car.sector_size),
+            //     nextext_start.to_LBA(disk_car.geom),
         //     (long
         //     unsigned)((element->part->part_offset+element->part->part_size-1)/disk_car.sector_size));
-        if (CHS2offset(disk_car, &nextext_start) <=
+        if (nextext_start.to_offset(disk_car.geom,disk_car.sector_size) <=
             element->part_offset + element->part_size - 1)
         {
-          offset2CHS(disk_car, bloc_nextext.part_offset, &nextext_start);
+          nextext_start =
+              CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                 bloc_nextext.part_offset);
           nextext_start.sector = 1;
           if (verbose > 1)
             ; // log_verbose("nextext_start {}/{}/{} {} ? {}",
               // nextext_start.cylinder,nextext_start.head,nextext_start.sector,
-              //     (long
-              //     unsigned)(CHS2offset(disk_car,&nextext_start)/disk_car.sector_size),
+              //     nextext_start.to_LBA(disk_car.geom),
               //     (long
           //     unsigned)((element->part->part_offset+element->part->part_size-1)/disk_car.sector_size));
-          if (CHS2offset(disk_car, &nextext_start) <=
+          if (nextext_start.to_offset(disk_car.geom,disk_car.sector_size) <=
               element->part_offset + element->part_size - 1)
           {
-            offset2CHS(disk_car, bloc_nextext.part_offset, &nextext_start);
+            nextext_start =
+                CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                   bloc_nextext.part_offset);
           }
         }
         if (verbose > 1)
           ; // log_verbose("nextext_start {}/{}/{} {} ? {}",
             // nextext_start.cylinder,nextext_start.head,nextext_start.sector,
-            //     (long
-            //     unsigned)(CHS2offset(disk_car,&nextext_start)/disk_car.sector_size),
+            //     nextext_start.to_LBA(disk_car.geom),
         //     (long
         //     unsigned)((element->part->part_offset+element->part->part_size-1)/disk_car.sector_size));
-        bloc_nextext.part_offset = CHS2offset(disk_car, &nextext_start);
+        bloc_nextext.part_offset = nextext_start.to_offset(disk_car.geom,disk_car.sector_size);
         /*      log_debug("table[i]->next=%p
          * table[i+1]=%p\n",table[i]->next,table[i+1]); */
         bloc_nextext.part_size = std::next(element)->part_offset +
@@ -1344,11 +1329,10 @@ static void partition2_i386_entry(const disk_t &disk_car, const uint64_t pos,
                                   const partition_t &partition,
                                   struct partition_dos *p)
 {
-  CHS_t start, end;
-  offset2CHS(disk_car, partition.part_offset, &start);
-  offset2CHS(disk_car,
-             partition.part_offset + partition.part_size - disk_car.sector_size,
-             &end);
+  CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.sector_size, partition.part_offset);
+  CHS_t end = CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                 partition.part_offset + partition.part_size -
+                                     disk_car.sector_size);
   if (partition.status == STATUS_PRIM_BOOT)
     p->boot_ind = 0x80;
   else
@@ -1397,25 +1381,22 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
                                  const unsigned int order, const int verbose,
                                  const int saveheader) -> int
 {
-  CHS_t start, end;
-  CHS_t start_calculated, end_calculated;
   partition.reset(&arch_i386);
   partition.part_type_i386 = p->sys_ind;
   partition.part_offset    = offset + get_start_sect(p) * disk_car.sector_size;
   partition.order          = order;
   partition.part_size      = get_nr_sects(p) * disk_car.sector_size;
 
-  offset2CHS(disk_car, partition.part_offset, &start_calculated);
-  offset2CHS(disk_car,
-             partition.part_offset + partition.part_size - disk_car.sector_size,
-             &end_calculated);
+  CHS_t start_calculated =
+      CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                         partition.part_offset);
+  CHS_t end_calculated =
+      CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                         partition.part_offset + partition.part_size -
+                             disk_car.sector_size);
 
-  start.cylinder = s_cyl(p);
-  start.head     = p->head;
-  start.sector   = s_sect(p);
-  end.cylinder   = e_cyl(p);
-  end.head       = p->end_head;
-  end.sector     = e_sect(p);
+  CHS_t start(s_cyl(p), p->head, s_sect(p));
+  CHS_t end(e_cyl(p), p->end_head, e_sect(p));
   if (status == STATUS_PRIM)
   {
     if (is_extended(partition.part_type_i386))
@@ -1462,19 +1443,19 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
     partition.errcode = BAD_EC;
 
   if (((start_calculated.cylinder <= 1023) &&
-       (C_H_S2offset(disk_car, start.cylinder, start.head, start.sector) !=
+       (start.to_offset(disk_car.geom, disk_car.sector_size) !=
         partition.part_offset)) ||
       ((start_calculated.cylinder > 1023) && (start.cylinder != 1023) &&
        (start.cylinder != (start_calculated.cylinder & 1023u))))
   {
     log_error("BAD_RS LBA={} {}",
               (long unsigned)(partition.part_offset / disk_car.sector_size),
-              C_H_S2LBA(disk_car, start.cylinder, start.head, start.sector));
+              start.to_LBA(disk_car.geom));
     if (partition.errcode == BAD_NOERR)
       partition.errcode = BAD_RS;
   }
   if ((((end_calculated.cylinder <= 1023) &&
-        (C_H_S2offset(disk_car, end.cylinder, end.head, end.sector) !=
+        (end.to_offset(disk_car.geom, disk_car.sector_size) !=
          partition.part_offset + partition.part_size - disk_car.sector_size)) ||
        ((end_calculated.cylinder > 1023) && (end.cylinder != 1023) &&
         (end.cylinder != (end_calculated.cylinder & 1023u)))) &&
@@ -1598,15 +1579,11 @@ static auto is_extended(const unsigned int part_type) -> bool
 void add_partition_i386_cli(disk_t &disk_car, list_part_t &list_part,
                             char **current_cmd)
 {
-  CHS_t start, end;
   partition_t new_partition(&arch_i386);
   assert(current_cmd != nullptr);
-  start.cylinder = 0;
-  start.head     = 0;
-  start.sector   = 1;
-  end.cylinder   = disk_car.geom.cylinders - 1;
-  end.head       = disk_car.geom.heads_per_cylinder - 1;
-  end.sector     = disk_car.geom.sectors_per_head;
+  CHS_t start(0,0,1);
+  CHS_t end(disk_car.geom.cylinders - 1, disk_car.geom.heads_per_cylinder - 1,
+            disk_car.geom.sectors_per_head);
   /*@
     @ loop invariant valid_list_part(list_part);
     @ loop invariant valid_read_string(*current_cmd);
@@ -1654,7 +1631,7 @@ void add_partition_i386_cli(disk_t &disk_car, list_part_t &list_part,
     {
       //change_part_type_cli(disk_car, new_partition, current_cmd);
     }
-    else if ((CHS2offset(disk_car, &end) > new_partition.part_offset) &&
+    else if ((end.to_offset(disk_car.geom,disk_car.sector_size) > new_partition.part_offset) &&
              new_partition.part_offset > 0 &&
              new_partition.part_type_i386 != P_NO_OS)
     {

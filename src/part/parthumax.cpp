@@ -236,15 +236,11 @@ static void init_part_order_humax(const disk_t &disk_car,
 void add_partition_humax_cli(const disk_t &disk_car, list_part_t &list_part,
                              char **current_cmd)
 {
-  CHS_t start, end;
   partition_t new_partition(&arch_humax);
   assert(current_cmd != nullptr);
-  start.cylinder = 0;
-  start.head     = 0;
-  start.sector   = 1;
-  end.cylinder   = disk_car.geom.cylinders - 1;
-  end.head       = disk_car.geom.heads_per_cylinder - 1;
-  end.sector     = disk_car.geom.sectors_per_head;
+  CHS_t start(0, 0, 1);
+  CHS_t end(disk_car.geom.cylinders - 1, disk_car.geom.heads_per_cylinder - 1,
+            disk_car.geom.sectors_per_head);
   /*@
     @ loop invariant valid_list_part(list_part);
     @ loop invariant valid_read_string(*current_cmd);
@@ -269,7 +265,7 @@ void add_partition_humax_cli(const disk_t &disk_car, list_part_t &list_part,
     {
       //change_part_type_cli(disk_car, new_partition, current_cmd);
     }
-    else if ((CHS2offset(disk_car, &end) > new_partition.part_offset) &&
+    else if ((end.to_offset(disk_car.geom,disk_car.sector_size) > new_partition.part_offset) &&
              new_partition.part_type_humax > 0)
     {
       bool insert_error = insert_new_partition(list_part, new_partition, false);

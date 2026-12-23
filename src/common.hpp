@@ -1,6 +1,8 @@
 #pragma once
 #include <bit>
+#include <cassert>
 #include <concepts>
+#include <cstdlib>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -716,6 +718,57 @@ struct CHS_t
     unsigned long int cylinder;
     unsigned int head;
     unsigned int sector;
+    CHS_t() = default;
+    CHS_t(const unsigned long int c, const unsigned int h, const unsigned int s)
+        : cylinder(c), head(h), sector(s)
+    {
+      assert(s > 0 && "In CHS the first sector is 1.");
+    }
+    [[nodiscard]]
+    constexpr auto to_LBA(const CHSgeometry_t &geom) const noexcept
+        -> unsigned long int
+    {
+      return (cylinder * geom.heads_per_cylinder + head) *
+                 geom.sectors_per_head +
+             sector - 1;
+    }
+    [[nodiscard]]
+    constexpr auto to_offset(const CHSgeometry_t &geom,
+                             const unsigned int sector_size) const noexcept
+        -> uint64_t
+    {
+      return this->to_LBA(geom) * sector_size;
+    }
+    /*@
+      @ requires geom.sectors_per_head > 0;
+      @ requires geom.heads_per_cylinder > 0;
+      @*/
+    [[nodiscard]]
+    static constexpr auto from_lba(const CHSgeometry_t &geom, uint64_t lba)
+        -> CHS_t
+    {
+      CHS_t CHS;
+
+      CHS.sector   = (lba % geom.sectors_per_head) + 1;
+      lba /= geom.sectors_per_head;
+      CHS.head     = lba % geom.heads_per_cylinder;
+      CHS.cylinder = lba / geom.heads_per_cylinder;
+
+      return CHS;
+    }
+    /*@
+      @ requires sector_size > 0;
+      @ requires geom.sectors_per_head > 0;
+      @ requires geom.heads_per_cylinder > 0;
+      @*/
+    [[nodiscard]]
+    static constexpr auto from_offset(const CHSgeometry_t &geom,
+                                      const unsigned int sector_size,
+                                      const uint64_t offset) -> CHS_t
+    {
+      uint64_t lba = offset / sector_size;
+      return from_lba(geom, lba);
+    }
 };
 
 using list_part_t = std::vector<partition_t>;

@@ -34,20 +34,6 @@
 #include "log.hpp"
 #include "log_part.hpp"
 
-auto C_H_S2LBA(const disk_t &disk_car, const unsigned int C, const unsigned int H, const unsigned int S) -> unsigned long int
-{
-    return (static_cast<unsigned long int>(C) * disk_car.geom.heads_per_cylinder + H) * disk_car.geom.sectors_per_head + S - 1;
-}
-
-auto CHS2offset(const disk_t &disk_car, const CHS_t *CHS) -> uint64_t
-{
-    return ((static_cast<uint64_t>(CHS->cylinder) * disk_car.geom.heads_per_cylinder + CHS->head) *
-                disk_car.geom.sectors_per_head +
-            CHS->sector - 1) *
-           disk_car.sector_size;
-    //  return (uint64_t)C_H_S2LBA(disk_car, CHS->cylinder, CHS->head, CHS->sector) * disk_car.sector_size;
-}
-
 auto offset2sector(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 {
     return ((offset / disk_car.sector_size) % disk_car.geom.sectors_per_head) + 1;
@@ -61,15 +47,6 @@ auto offset2head(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 auto offset2cylinder(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 {
     return ((offset / disk_car.sector_size) / disk_car.geom.sectors_per_head) / disk_car.geom.heads_per_cylinder;
-}
-
-void offset2CHS(const disk_t &disk_car, const uint64_t offset, CHS_t *CHS)
-{
-    uint64_t pos = offset / disk_car.sector_size;
-    CHS->sector = (pos % disk_car.geom.sectors_per_head) + 1;
-    pos /= disk_car.geom.sectors_per_head;
-    CHS->head = pos % disk_car.geom.heads_per_cylinder;
-    CHS->cylinder = pos / disk_car.geom.heads_per_cylinder;
 }
 
 /*@
@@ -347,11 +324,11 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
       @*/
     for (const partition_t &element : list_part)
     {
-        CHS_t start;
-        CHS_t end;
         /*@ assert \valid_read(element); */
-        offset2CHS(disk_car, element.part_offset, &start);
-        offset2CHS(disk_car, element.part_offset + element.part_size - 1, &end);
+        CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.sector_size, element.part_offset);
+        CHS_t end =
+            CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                               element.part_offset + element.part_size - 1);
         if (start.sector == 1 && start.head <= 1)
         {
             nbr++;
@@ -370,14 +347,18 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
         {
             for (const partition_t &element : list_part)
             {
-                CHS_t start;
-                CHS_t end;
-                offset2CHS(disk_car, element.part_offset, &start);
-                offset2CHS(disk_car, element.part_offset + element.part_size - 1, &end);
-                if (start.sector == 1 && start.head <= 1 && end.head == disk_car.geom.heads_per_cylinder - 1)
-                {
-                    log_partition(disk_car, element);
-                }
+              CHS_t start =
+                  CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                     element.part_offset);
+              CHS_t end =
+                  CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                                     element.part_offset + element.part_size -
+                                         1);
+              if (start.sector == 1 && start.head <= 1 &&
+                  end.head == disk_car.geom.heads_per_cylinder - 1)
+              {
+                log_partition(disk_car, element);
+              }
             }
         }
     }

@@ -28,22 +28,6 @@
     /*@
       @ requires \valid_read(disk_car);
       @ requires valid_disk(disk_car);
-      @ assigns \nothing;
-      @*/
-    auto C_H_S2LBA(const disk_t &disk_car, const unsigned int C, const unsigned int H,
-                                const unsigned int S) -> unsigned long int;
-
-    /*@
-      @ requires \valid_read(disk_car);
-      @ requires valid_disk(disk_car);
-      @ requires \valid_read(CHS);
-      @ assigns \nothing;
-      @*/
-    auto CHS2offset(const disk_t &disk_car, const CHS_t *CHS) -> uint64_t;
-
-    /*@
-      @ requires \valid_read(disk_car);
-      @ requires valid_disk(disk_car);
       @ requires disk_car->sector_size > 0;
       @ requires disk_car->geom.sectors_per_head > 0;
       @ assigns \nothing;
@@ -71,18 +55,6 @@
       @ assigns \nothing;
       @*/
     auto offset2cylinder(const disk_t &disk_car, const uint64_t offset) -> unsigned int;
-
-    /*@
-      @ requires \valid_read(disk_car);
-      @ requires valid_disk(disk_car);
-      @ requires \valid(CHS);
-      @ requires disk_car->sector_size > 0;
-      @ requires disk_car->geom.sectors_per_head > 0;
-      @ requires disk_car->geom.heads_per_cylinder > 0;
-      @ requires \separated(disk_car, CHS);
-      @ assigns CHS->cylinder,CHS->head,CHS->sector;
-      @*/
-    void offset2CHS(const disk_t &disk_car, const uint64_t offset, CHS_t *CHS);
 
     /*@
       @ requires valid_list_disk(list_disk);
