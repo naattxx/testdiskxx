@@ -20,6 +20,7 @@
 
  */
 #include <config.h>
+#if defined(__CYGWIN__) || defined(__MINGW32__) || defined(_WIN32)
 #include <cstddef>
 #include <cerrno>
 #include <format>
@@ -27,7 +28,6 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
-#if defined(__CYGWIN__) || defined(__MINGW32__) || defined(_WIN32)
 #include "common.hpp"
 #include <cstdlib> /* free */
 #if __has_include(<windef.h>)
