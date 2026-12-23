@@ -722,7 +722,6 @@ struct CHS_t
     CHS_t(const unsigned long int c, const unsigned int h, const unsigned int s)
         : cylinder(c), head(h), sector(s)
     {
-      assert(s > 0 && "In CHS the first sector is 1.");
     }
     [[nodiscard]]
     constexpr auto to_LBA(const CHSgeometry_t &geom) const noexcept
