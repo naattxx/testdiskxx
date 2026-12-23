@@ -92,24 +92,28 @@ struct partition_dos
   unsigned char end_cyl;    /* end cylinder */
   unsigned char start4[4];  /* starting sector counting from 0 */
   unsigned char size4[4];   /* nr of sectors in partition */
+  [[nodiscard]] constexpr auto s_cyl() const noexcept -> unsigned int;
+  [[nodiscard]] constexpr auto s_sect() const noexcept -> unsigned int;
+  [[nodiscard]] constexpr auto e_cyl() const noexcept -> unsigned int;
+  [[nodiscard]] constexpr auto e_sect() const noexcept -> unsigned int;
 };
 
-constexpr auto s_cyl(const struct partition_dos *p) noexcept -> unsigned int
+constexpr auto partition_dos::s_cyl() const noexcept -> unsigned int
 {
-  return (p->cyl & 0xffu) | (static_cast<unsigned>(p->sector << 2u) & 0x300u);
+  return (cyl & 0xFFu) | (static_cast<unsigned>(sector << 2u) & 0x300u);
 }
-constexpr auto s_sect(const struct partition_dos *p) noexcept -> unsigned int
+constexpr auto partition_dos::s_sect() const noexcept -> unsigned int
 {
-  return p->sector & 0x3fu;
+  return sector & 0x3Fu;
 }
-constexpr auto e_cyl(const struct partition_dos *p) noexcept -> unsigned int
+constexpr auto partition_dos::e_cyl() const noexcept -> unsigned int
 {
-  return (p->end_cyl & 0xffu) |
-         (static_cast<unsigned>(p->end_sector << 2u) & 0x300u);
+  return (end_cyl & 0xFFu) |
+         (static_cast<unsigned>(end_sector << 2u) & 0x300u);
 }
-constexpr auto e_sect(const struct partition_dos *p) noexcept -> unsigned int
+constexpr auto partition_dos::e_sect() const noexcept -> unsigned int
 {
-  return p->end_sector & 0x3fu;
+  return end_sector & 0x3Fu;
 }
 static void log_dos_entry(const struct partition_dos *);
 
@@ -500,11 +504,11 @@ static auto get_geometry_from_i386mbr(const unsigned char *buffer,
     if (p->sys_ind != 0)
     {
       geometry.cylinders =
-          std::max<unsigned long>(geometry.cylinders, e_cyl(p) + 1);
+          std::max<unsigned long>(geometry.cylinders, p->e_cyl() + 1);
       geometry.heads_per_cylinder =
           std::max(geometry.heads_per_cylinder,
                    static_cast<unsigned int>(p->end_head) + 1);
-      geometry.sectors_per_head = std::max(geometry.sectors_per_head, e_sect(p));
+      geometry.sectors_per_head = std::max(geometry.sectors_per_head, p->e_sect());
     }
   }
   if (geometry.sectors_per_head == 32 ||
@@ -1379,8 +1383,8 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
                          partition.part_offset + partition.part_size -
                              disk_car.sector_size);
 
-  CHS_t start(s_cyl(p), p->head, s_sect(p));
-  CHS_t end(e_cyl(p), p->end_head, e_sect(p));
+  CHS_t start(p->s_cyl(), p->head, p->s_sect());
+  CHS_t end(p->e_cyl(), p->end_head, p->e_sect());
   if (status == STATUS_PRIM)
   {
     if (is_extended(partition.part_type_i386))
@@ -1493,8 +1497,8 @@ static void log_dos_entry(const struct partition_dos *entree)
       " {:4} {:3} {:2}"
       " {:10}"
       " {:10}",
-      s_cyl(entree), entree->head, s_sect(entree), e_cyl(entree),
-      entree->end_head, e_sect(entree), (long unsigned)get_start_sect(entree),
+      entree->s_cyl(), entree->head, entree->s_sect(), entree->e_cyl(),
+      entree->end_head, entree->e_sect(), (long unsigned)get_start_sect(entree),
       (long unsigned)get_nr_sects(entree)
   );
 }
