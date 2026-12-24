@@ -202,7 +202,7 @@ static auto write_part_gpt_i386(disk_t &disk_car, const list_part_t &list_part)
 }
 
 auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
-                    const int ro, const int verbose) -> int
+                    const bool ro, const int verbose) -> int
 {
   struct gpt_hdr *gpt;
   struct gpt_ent *gpt_entries;
@@ -210,7 +210,7 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   struct gpt_ent *gpt_entries_org;
   const unsigned int hdr_entries      = 128;
   const unsigned int gpt_entries_size = hdr_entries * sizeof(struct gpt_ent);
-  if (ro > 0)
+  if (ro)
     return 0;
   gpt_entries_org = new struct gpt_ent[hdr_entries];
   disk_car.pread(disk_car, std::as_writable_bytes(std::span(gpt_entries_org, hdr_entries)),

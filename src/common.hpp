@@ -808,7 +808,7 @@ struct arch_fnct_t
     const char *part_name_option;
     const char *msg_part_type;
     list_part_t (*read_part)(disk_t &disk, const int verbose, const int saveheader);
-    int (*write_part)(disk_t &disk, const list_part_t &list_part, const int ro, const int verbose);
+    int (*write_part)(disk_t &disk, const list_part_t &list_part, const bool ro, const int verbose);
     void (*init_part_order)(const disk_t &disk, list_part_t &list_part);
     CHSgeometry_t (*get_geometry_from_mbr)(const unsigned char *buffer, const int verbose);
     int (*check_part)(disk_t &disk, const int verbose, partition_t &partition, const int saveheader);

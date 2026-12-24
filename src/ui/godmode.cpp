@@ -57,8 +57,8 @@
 #include <string>
 #include <tuple>
 
-#define RO 1
-#define RW 0
+#define RO true
+#define RW false
 #define MAX_SEARCH_LOCATION 1024
 extern const arch_fnct_t arch_none;
 extern const arch_fnct_t arch_gpt;

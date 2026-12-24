@@ -150,7 +150,7 @@ static auto test_MBR_over(const disk_t &disk_car, const list_part_t &list_part)
   @ requires separation: \separated(disk_car, list_part);
   @*/
 static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
-                           const int ro, const int verbose) -> int;
+                           const bool ro, const int verbose) -> int;
 
 /*@
   @ requires \valid(disk_car);
@@ -158,7 +158,7 @@ static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
   @ requires separation: \separated(disk_car, list_part);
   @*/
 static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
-                               const int ro, const int verbose) -> int;
+                               const bool ro, const int verbose) -> int;
 
 static auto diff(const unsigned char buffer[DEFAULT_SECTOR_SIZE],
                  const unsigned char buffer_org[DEFAULT_SECTOR_SIZE]) -> int;
@@ -177,7 +177,7 @@ static auto read_part_i386(disk_t &disk_car, const int verbose,
   @ requires separation: \separated(disk_car, list_part);
   @*/
 static auto write_part_i386(disk_t &disk_car, const list_part_t &list_part,
-                            const int ro, const int verbose) -> int;
+                            const bool ro, const int verbose) -> int;
 
 /*@
   @ requires \valid(disk_car);
@@ -922,7 +922,7 @@ static auto test_MBR_over(const disk_t &disk_car, const list_part_t &list_part)
 }
 
 static auto write_part_i386(disk_t &disk_car, const list_part_t &list_part,
-                            const int ro, const int verbose) -> int
+                            const bool ro, const int verbose) -> int
 {
   int res = 0;
   res += write_mbr_i386(disk_car, list_part, ro, verbose);
@@ -932,7 +932,7 @@ static auto write_part_i386(disk_t &disk_car, const list_part_t &list_part,
 }
 
 static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
-                           const int ro, const int verbose) -> int
+                           const bool ro, const int verbose) -> int
 {
   unsigned char *buffer;
   unsigned char *buffer_org;
@@ -1001,7 +1001,7 @@ static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
     }
     diff(buffer, buffer_org);
   }
-  if (ro == 0)
+  if (!ro)
   {
     if (disk_car.pwrite(
             disk_car, std::as_bytes(std::span(buffer_org, DEFAULT_SECTOR_SIZE)),
@@ -1019,7 +1019,7 @@ static auto write_mbr_i386(disk_t &disk_car, const list_part_t &list_part,
 }
 
 static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
-                               const int ro, const int verbose) -> int
+                               const bool ro, const int verbose) -> int
 {
   auto element = list_part.cbegin();
   auto pos_ext = list_part.cend();

@@ -76,7 +76,7 @@ static auto read_part_sun(disk_t &disk_car, const int verbose,
   @ requires separation: \separated(disk_car, list_part);
   @*/
 static auto write_part_sun(disk_t &disk_car, const list_part_t &list_part,
-                           const int ro, const int verbose) -> int;
+                           const bool ro, const int verbose) -> int;
 
 /*@
   @ requires \valid(disk_car);
@@ -257,12 +257,12 @@ static auto read_part_sun(disk_t &disk_car, const int verbose,
 }
 
 static auto write_part_sun(disk_t &disk_car, const list_part_t &list_part,
-                           const int ro, const int verbose) -> int
+                           const bool ro, const int verbose) -> int
 {
   /* TODO: Implement it */
-  if (ro == 0)
-    return -1;
-  return 0;
+  if (ro)
+    return 0;
+  return -1;
 }
 
 static void init_part_order_sun(const disk_t &disk_car, list_part_t &list_part)
