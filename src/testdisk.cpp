@@ -17,7 +17,10 @@
 #include <iostream>
 #include <optional>
 #include <print>
+#include <simdutf.h>
+#include <spdlog/version.h>
 #include <string>
+#include <uuid.h>
 
 using namespace ftxui;
 
@@ -31,7 +34,13 @@ static void display_version() noexcept
 #endif
               << "ftxui: " << FTXUI_VERSION
               << ", "
-              << "args.hxx: " << ARGS_VERSION << '\n'
+              << "args.hxx: " << ARGS_VERSION << ", "
+              << "spdlog: "
+              << SPDLOG_VER_MAJOR << '.'
+              << SPDLOG_VER_MINOR << '.'
+              << SPDLOG_VER_PATCH << ", "
+              << "stduuid: " STDUUID_VERSION ", "
+              << "simdutf: " SIMDUTF_VERSION "\n"
 #ifdef HAVE_ICONV
               << "iconv support: yes\n"
 #else

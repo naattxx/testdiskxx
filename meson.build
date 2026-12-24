@@ -120,6 +120,7 @@ if libext2fs.found()
 endif
 
 stduuid = dependency('stduuid')
+conf_data.set_quoted('STDUUID_VERSION', stduuid.version())
 
 prefix = '''
 #define HAVE_SYS_TYPES_H
