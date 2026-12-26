@@ -25,6 +25,7 @@
 
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <expected>
@@ -399,11 +400,17 @@ static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
   return std::pair{orgboot, newboot};
 }
 
+enum class read_mft_info_res : uint8_t {
+  OK,
+  CANNOT_READ,
+  BAD_RECORD,
+  INVALID_SECTORS_PER_CLUSTER,
+};
 static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
                           const uint64_t mft_sector, const int verbose,
                           unsigned int *sectors_per_cluster, uint64_t *mft_lcn,
                           uint64_t *mftmirr_lcn, unsigned int *mft_record_size)
-    -> int
+    -> read_mft_info_res
 {
   std::array<char, 8 * DEFAULT_SECTOR_SIZE> buffer;
   const auto *record = std::start_lifetime_as<struct ntfs_mft_record>(buffer.data());
@@ -413,14 +420,14 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
                          mft_sector * disk_car.sector_size) != sizeof(buffer))
   {
     ; // display_message("NTFS: Can't read mft_sector\n");
-    return 1;
+    return read_mft_info_res::CANNOT_READ;
   }
   *mft_record_size = to_little_endian(record->bytes_allocated);
   if (*mft_record_size < 42)
   {
     if (verbose > 0)
       log_warning("read_mft_info failed: mft_record_size < 42");
-    return 2;
+    return read_mft_info_res::BAD_RECORD;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
       ntfs_findattribute(record, 0x80, buffer.data() + sizeof(buffer))
@@ -436,7 +443,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
   {
     if (verbose < 0)
       log_warning("read_mft_info failed: bad record.");
-    return 2;
+    return read_mft_info_res::BAD_RECORD;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
       ntfs_findattribute(record, 0x80, buffer.data() + sizeof(buffer))
@@ -461,7 +468,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
       case 32:
       case 64:
       case 128:
-        return 0;
+        return read_mft_info_res::OK;
       default:
         break;
       }
@@ -479,7 +486,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
       case 32:
       case 64:
       case 128:
-        return 0;
+        return read_mft_info_res::OK;
       default:
         break;
       }
@@ -500,7 +507,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
       case 32:
       case 64:
       case 128:
-        return 0;
+        return read_mft_info_res::OK;
       default:
         break;
       }
@@ -518,7 +525,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
       case 32:
       case 64:
       case 128:
-        return 0;
+        return read_mft_info_res::OK;
       default:
         break;
       }
@@ -533,7 +540,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
     log_warning("ntfs_find_mft: mft_record_size     {}\n", *mft_record_size);
   }
   *sectors_per_cluster = 0;
-  return 3;
+  return read_mft_info_res::INVALID_SECTORS_PER_CLUSTER;
 }
 
 auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
@@ -605,12 +612,12 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
         }
         if (res == 1)
         {
-          int tmp;
           log_info("mft at {}", sector);
-          tmp = read_mft_info(disk_car, partition, sector, verbose,
-                              &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
-                              &mft_record_size);
-          if (tmp == 0)
+          read_mft_info_res res =
+              read_mft_info(disk_car, partition, sector, verbose,
+                            &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
+                            &mft_record_size);
+          if (res == read_mft_info_res::OK)
           {
             log_info("ntfs_find_mft: mft_lcn             {}", mft_lcn);
             log_info("ntfs_find_mft: mftmirr_lcn         {}", mftmirr_lcn);
@@ -622,7 +629,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
                         )
               ind_stop = 1;
           }
-          else if (tmp == 3)
+          else if (res == read_mft_info_res::INVALID_SECTORS_PER_CLUSTER)
           {
             if (nbr_mft < MAX_INFO_MFT)
             {
@@ -691,12 +698,12 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
         }
         if (res == 1)
         {
-          int tmp;
           log_info("mft at {}", sector);
-          tmp = read_mft_info(disk_car, partition, sector, verbose,
-                              &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
-                              &mft_record_size);
-          if (tmp == 0)
+          read_mft_info_res res =
+              read_mft_info(disk_car, partition, sector, verbose,
+                            &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
+                            &mft_record_size);
+          if (res == read_mft_info_res::OK)
           {
             log_info("ntfs_find_mft: mft_lcn             {}", mft_lcn);
             log_info("ntfs_find_mft: mftmirr_lcn         {}", mftmirr_lcn);
@@ -708,7 +715,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
                         )
               ind_stop = 1;
           }
-          else if (tmp == 3)
+          else if (res == read_mft_info_res::INVALID_SECTORS_PER_CLUSTER)
           {
             if (nbr_mft < MAX_INFO_MFT)
             {
