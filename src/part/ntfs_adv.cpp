@@ -419,7 +419,6 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
                      partition.part_offset +
                          mft_sector * disk_car.sector_size) != sizeof(buffer))
   {
-    ; // display_message("NTFS: Can't read mft_sector\n");
     return read_mft_info_res::CANNOT_READ;
   }
   *mft_record_size = to_little_endian(record->bytes_allocated);
@@ -629,6 +628,9 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
                         )
               ind_stop = 1;
           }
+          else if (res == read_mft_info_res::CANNOT_READ) {
+            ; // display_message("NTFS: Can't read mft_sector\n");
+          }
           else if (res == read_mft_info_res::INVALID_SECTORS_PER_CLUSTER)
           {
             if (nbr_mft < MAX_INFO_MFT)
@@ -714,6 +716,9 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
 #endif
                         )
               ind_stop = 1;
+          }
+          else if (res == read_mft_info_res::CANNOT_READ) {
+            ; // display_message("NTFS: Can't read mft_sector\n");
           }
           else if (res == read_mft_info_res::INVALID_SECTORS_PER_CLUSTER)
           {
