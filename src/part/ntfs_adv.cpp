@@ -313,6 +313,50 @@ static void menu_write_ntfs_boot_sector_ncurses(disk_t &disk_car,
 }
 #endif
 
+/* Find partition location using MFT information */
+static auto find_partition_location(const disk_t &disk_car,
+                                    partition_t &partition,
+                                    info_mft_t info_mft[MAX_INFO_MFT],
+                                    unsigned int nbr_mft)
+{
+  unsigned int i;
+  unsigned int j;
+  int find_partition = 0;
+  for (i = 0; i < nbr_mft; i++)
+  {
+    for (j = i + 1; j < nbr_mft; j++)
+    {
+      if (info_mft[i].mft_lcn == info_mft[j].mft_lcn &&
+          info_mft[i].mftmirr_lcn == info_mft[j].mftmirr_lcn &&
+          info_mft[i].mft_lcn != info_mft[i].mftmirr_lcn)
+      {
+        const uint64_t diff_mft =
+            (info_mft[i].mft_lcn > info_mft[i].mftmirr_lcn
+                 ? info_mft[i].mft_lcn - info_mft[i].mftmirr_lcn
+                 : info_mft[i].mftmirr_lcn - info_mft[i].mft_lcn);
+        const uint64_t diff_sector = info_mft[j].sector - info_mft[i].sector;
+        if (diff_sector % diff_mft == 0)
+        {
+          const unsigned int sec_per_cluster = diff_sector / diff_mft;
+          const uint64_t tmp                 = partition.part_offset;
+          partition.part_offset +=
+              (info_mft[i].sector -
+               (info_mft[i].mft_lcn < info_mft[i].mftmirr_lcn
+                    ? info_mft[i].mft_lcn
+                    : info_mft[i].mftmirr_lcn) *
+                   sec_per_cluster) *
+              disk_car.sector_size;
+          if (find_partition == 0)
+            log_info("Potential partition:");
+          log_partition(disk_car, partition);
+          find_partition        = 1;
+          partition.part_offset = tmp;
+        }
+      }
+    }
+  }
+}
+
 static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
                                      const unsigned int cluster_size,
                                      const uint64_t mft_lcn,
@@ -734,45 +778,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
       }
     }
   }
-  /* Find partition location using MFT information */
-  {
-    unsigned int i;
-    unsigned int j;
-    int find_partition = 0;
-    for (i = 0; i < nbr_mft; i++)
-    {
-      for (j = i + 1; j < nbr_mft; j++)
-      {
-        if (info_mft[i].mft_lcn == info_mft[j].mft_lcn &&
-            info_mft[i].mftmirr_lcn == info_mft[j].mftmirr_lcn &&
-            info_mft[i].mft_lcn != info_mft[i].mftmirr_lcn)
-        {
-          const uint64_t diff_mft =
-              (info_mft[i].mft_lcn > info_mft[i].mftmirr_lcn
-                   ? info_mft[i].mft_lcn - info_mft[i].mftmirr_lcn
-                   : info_mft[i].mftmirr_lcn - info_mft[i].mft_lcn);
-          const uint64_t diff_sector = info_mft[j].sector - info_mft[i].sector;
-          if (diff_sector % diff_mft == 0)
-          {
-            const unsigned int sec_per_cluster = diff_sector / diff_mft;
-            const uint64_t tmp                 = partition.part_offset;
-            partition.part_offset +=
-                (info_mft[i].sector -
-                 (info_mft[i].mft_lcn < info_mft[i].mftmirr_lcn
-                      ? info_mft[i].mft_lcn
-                      : info_mft[i].mftmirr_lcn) *
-                     sec_per_cluster) *
-                disk_car.sector_size;
-            if (find_partition == 0)
-              log_info("Potential partition:");
-            log_partition(disk_car, partition);
-            find_partition        = 1;
-            partition.part_offset = tmp;
-          }
-        }
-      }
-    }
-  }
+  find_partition_location(disk_car, partition, info_mft, nbr_mft);
 #ifdef HAVE_NCURSES
   if (expert)
   {
