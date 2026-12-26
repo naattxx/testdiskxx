@@ -20,6 +20,7 @@
 
  */
 #include <array>
+#include <bit>
 #include <config.h>
 
 #include <cctype>
@@ -842,36 +843,9 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
 
 static constexpr auto testdisk_ffs(unsigned int x) -> int
 {
-  int r = 1;
-
-  if (!x)
+  if (x == 0)
     return 0;
-  if (!(x & 0xffffu))
-  {
-    x >>= 16u;
-    r += 16;
-  }
-  if (!(x & 0xffu))
-  {
-    x >>= 8u;
-    r += 8;
-  }
-  if (!(x & 0xfu))
-  {
-    x >>= 4u;
-    r += 4;
-  }
-  if (!(x & 3u))
-  {
-    x >>= 2u;
-    r += 2;
-  }
-  if (!(x & 1u))
-  {
-    //  x >>= 1;
-    r += 1;
-  }
-  return r;
+  return std::countr_zero(x) + 1;
 }
 
 void log_ntfs2_info(const struct ntfs_boot_sector *nh1,
