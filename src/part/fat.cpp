@@ -765,7 +765,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     notes.emplace_back(std::format(
         "check_FAT: Bad media descriptor (0x{:02x}!=0xf8)", fat_header->media
     ));
-    log_error("check_FAT: Bad media descriptor (0x{:02x}!=0xf8)s",
+    log_error("check_FAT: Bad media descriptor (0x{:02x}!=0xf8)",
               fat_header->media);
 #endif
     return 1;
