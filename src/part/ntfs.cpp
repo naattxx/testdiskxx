@@ -276,7 +276,7 @@ static auto ntfs_getattributeheaders(const ntfs_recordheader *record)
   @ assigns  \nothing;
   @*/
 static auto ntfs_searchattribute(const ntfs_attribheader *attrib,
-                                 uint32_t attrType, const char *end, int skip)
+                                 uint32_t attrType, const char *end, bool skip)
     -> const ntfs_attribheader *
 {
   if (attrib == nullptr)
@@ -297,7 +297,7 @@ static auto ntfs_searchattribute(const ntfs_attribheader *attrib,
         return attrib;
     }
     else
-      skip = 0;
+      skip = false;
     attrib = reinterpret_cast<const ntfs_attribheader *>(
         reinterpret_cast<const char *>(attrib) + attr_len
     );
@@ -309,13 +309,13 @@ auto ntfs_findattribute(const ntfs_recordheader *record, uint32_t attrType,
                         const char *end) -> const ntfs_attribheader *
 {
   const ntfs_attribheader *attrib = ntfs_getattributeheaders(record);
-  return ntfs_searchattribute(attrib, attrType, end, 0);
+  return ntfs_searchattribute(attrib, attrType, end, false);
 }
 
 #if 0
 static constexpr ntfs_attribheader* ntfs_nextattribute(const ntfs_attribheader* attrib, uint32_t attrType, const char* end)
 {
-  return ntfs_searchattribute(attrib, attrType, end, 1);
+  return ntfs_searchattribute(attrib, attrType, end, true);
 }
 #endif
 
