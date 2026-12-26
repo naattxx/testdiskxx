@@ -193,7 +193,7 @@ auto test_NTFS(const disk_t &disk_car,
   }
   if (verbose > 0 || dump_ind)
   {
-    log_info("NTFS at {}/{}/{}\n",
+    log_info("NTFS at {}/{}/{}",
              offset2cylinder(disk_car, partition.part_offset),
              offset2head(disk_car, partition.part_offset),
              offset2sector(disk_car, partition.part_offset));
@@ -204,8 +204,9 @@ auto test_NTFS(const disk_t &disk_car,
         "Warning: number of heads/cylinder mismatches {} (NTFS) != {} (HD)",
         to_little_endian(ntfs_header->heads), disk_car.geom.heads_per_cylinder
     ));
-    log_warning("heads/cylinder {} (NTFS) != {} (HD)\n",
-                to_little_endian(ntfs_header->heads), disk_car.geom.heads_per_cylinder);
+    log_warning("heads/cylinder {} (NTFS) != {} (HD)",
+                to_little_endian(ntfs_header->heads),
+                disk_car.geom.heads_per_cylinder);
   }
   if (to_little_endian(ntfs_header->secs_track) != disk_car.geom.sectors_per_head)
   {
@@ -214,8 +215,9 @@ auto test_NTFS(const disk_t &disk_car,
         to_little_endian(ntfs_header->secs_track),
         disk_car.geom.sectors_per_head
     ));
-    log_warning("sect/track {} (NTFS) != {} (HD)\n",
-                to_little_endian(ntfs_header->secs_track), disk_car.geom.sectors_per_head);
+    log_warning("sect/track {} (NTFS) != {} (HD)",
+                to_little_endian(ntfs_header->secs_track),
+                disk_car.geom.sectors_per_head);
   }
   if (ntfs_sector_size(ntfs_header) != disk_car.sector_size)
   {
@@ -224,7 +226,7 @@ auto test_NTFS(const disk_t &disk_car,
         ntfs_sector_size(ntfs_header), disk_car.sector_size
     ));
     log_warning(
-        "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)\n",
+        "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)",
         ntfs_sector_size(ntfs_header), disk_car.sector_size
     );
   }
@@ -240,17 +242,15 @@ auto test_NTFS(const disk_t &disk_car,
           std::format("Error: size boot_sector {} > partition {}", part_size,
                       partition.part_size / disk_car.sector_size)
       );
-      log_error("Error: size boot_sector {} > partition {}\n",
-                (long unsigned)part_size,
-                (long unsigned)(partition.part_size / disk_car.sector_size));
+      log_error("Error: size boot_sector {} > partition {}", part_size,
+                partition.part_size / disk_car.sector_size);
       return 1;
     }
     if (verbose > 0 &&
         (part_size != partition.part_size / disk_car.sector_size))
     {
-      log_info("Info: size boot_sector {}, partition {}\n",
-               (long unsigned)part_size,
-               (long unsigned)(partition.part_size / disk_car.sector_size));
+      log_info("Info: size boot_sector {}, partition {}", part_size,
+               partition.part_size / disk_car.sector_size);
     }
   }
   return 0;
