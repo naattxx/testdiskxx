@@ -23,6 +23,8 @@
 #define _NTFS_H
 #include "ntfs_struct.hpp"
 #include "src/common.hpp"
+#include <string>
+#include <vector>
 
 /*@
   @ requires \valid(disk_car);
@@ -71,7 +73,7 @@ auto recover_NTFS(disk_t &disk_car, const struct ntfs_boot_sector *ntfs_header,
 auto test_NTFS(const disk_t &disk_car,
                const struct ntfs_boot_sector *ntfs_header,
                const partition_t &partition, const int verbose,
-               const bool dump_ind) -> int;
+               const bool dump_ind, std::vector<std::string> &notes) -> int;
 
 #define NTFS_GETU8(p) (*(const uint8_t *)(p))
 #define NTFS_GETU16(p) (to_little_endian(*(const uint16_t *)(p)))

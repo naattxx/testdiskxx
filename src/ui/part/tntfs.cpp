@@ -166,10 +166,16 @@ auto ntfs_boot_sector_menu(disk_t &disk, partition_t &partition,
         partition_header(disk, partition),
         separatorEmpty(),
         text("Boot sector"),
-        hflow({text("Status: "), text(boot_sectors.original.status_text())}),
+        hflow({
+            text("Status: "),
+            paragraph(boot_sectors.original.status_text()),
+        }),
         separatorEmpty(),
         text("Backup boot sector"),
-        hflow({text("Status: "), text(boot_sectors.backup.status_text())}),
+        hflow({
+            text("Status: "),
+            paragraph(boot_sectors.backup.status_text()),
+        }),
         separatorEmpty(),
         hflow({
             text("Sectors are "),

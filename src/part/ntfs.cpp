@@ -32,10 +32,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <span>
+#include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 #include "ntfs.hpp"
 #include "src/common.hpp"
 #include "src/fnctdsk.hpp"
@@ -90,9 +93,10 @@ auto check_NTFS(disk_t &disk_car, partition_t &partition, const int verbose,
   {
     return 1;
   }
+  std::vector<std::string> notes; //TODO: return the notes
   if (test_NTFS(disk_car,
                 std::start_lifetime_as<struct ntfs_boot_sector>(buffer.data()),
-                partition, verbose, dump_ind) != 0)
+                partition, verbose, dump_ind, notes) != 0)
   {
     return 1;
   }
@@ -107,7 +111,8 @@ auto recover_NTFS(disk_t &disk_car, const struct ntfs_boot_sector *ntfs_header,
                   const int backup) -> int
 {
   uint64_t part_size;
-  if (test_NTFS(disk_car, ntfs_header, partition, verbose, dump_ind) != 0)
+  std::vector<std::string> notes; //TODO: return the notes
+  if (test_NTFS(disk_car, ntfs_header, partition, verbose, dump_ind, notes) != 0)
     return 1;
   if (verbose > 0)
   {
@@ -162,7 +167,7 @@ static void set_NTFS_info(disk_t &disk_car,
 auto test_NTFS(const disk_t &disk_car,
                const struct ntfs_boot_sector *ntfs_header,
                const partition_t &partition, const int verbose,
-               const bool dump_ind) -> int
+               const bool dump_ind, std::vector<std::string> &notes) -> int
 {
   if (to_little_endian(ntfs_header->marker) != 0xAA55 || to_little_endian(ntfs_header->reserved) > 0 ||
       ntfs_header->fats > 0 || ntfs_header->dir_entries[0] != 0 ||
@@ -195,29 +200,29 @@ auto test_NTFS(const disk_t &disk_car,
   }
   if (to_little_endian(ntfs_header->heads) != disk_car.geom.heads_per_cylinder)
   {
-    screen_buffer_add(
-        "Warning: number of heads/cylinder mismatches {} (NTFS) != {} (HD)\n",
+    notes.emplace_back(std::format(
+        "Warning: number of heads/cylinder mismatches {} (NTFS) != {} (HD)",
         to_little_endian(ntfs_header->heads), disk_car.geom.heads_per_cylinder
-    );
+    ));
     log_warning("heads/cylinder {} (NTFS) != {} (HD)\n",
                 to_little_endian(ntfs_header->heads), disk_car.geom.heads_per_cylinder);
   }
   if (to_little_endian(ntfs_header->secs_track) != disk_car.geom.sectors_per_head)
   {
-    screen_buffer_add(
-        "Warning: number of sectors per track mismatches {} (NTFS) != {} "
-        "(HD)\n",
-        to_little_endian(ntfs_header->secs_track), disk_car.geom.sectors_per_head
-    );
+    notes.emplace_back(std::format(
+        "Warning: number of sectors per track mismatches {} (NTFS) != {} (HD)",
+        to_little_endian(ntfs_header->secs_track),
+        disk_car.geom.sectors_per_head
+    ));
     log_warning("sect/track {} (NTFS) != {} (HD)\n",
                 to_little_endian(ntfs_header->secs_track), disk_car.geom.sectors_per_head);
   }
   if (ntfs_sector_size(ntfs_header) != disk_car.sector_size)
   {
-    screen_buffer_add(
-        "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)\n",
+    notes.emplace_back(std::format(
+        "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)",
         ntfs_sector_size(ntfs_header), disk_car.sector_size
-    );
+    ));
     log_warning(
         "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)\n",
         ntfs_sector_size(ntfs_header), disk_car.sector_size
@@ -231,10 +236,10 @@ auto test_NTFS(const disk_t &disk_car,
 
     if (part_size * ntfs_sector_size(ntfs_header) > partition.part_size)
     {
-      screen_buffer_add("Error: size boot_sector {} > partition {}\n",
-                        static_cast<long unsigned>(part_size),
-                        static_cast<long unsigned>(partition.part_size /
-                                                   disk_car.sector_size));
+      notes.emplace_back(
+          std::format("Error: size boot_sector {} > partition {}", part_size,
+                      partition.part_size / disk_car.sector_size)
+      );
       log_error("Error: size boot_sector {} > partition {}\n",
                 (long unsigned)part_size,
                 (long unsigned)(partition.part_size / disk_car.sector_size));
