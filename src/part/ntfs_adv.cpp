@@ -27,8 +27,10 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <span>
+#include <string_view>
 #if __has_include(<sys/stat.h>)
 #include <sys/stat.h>
 
@@ -57,6 +59,15 @@ struct info_mft_t
 };
 
 static constexpr auto testdisk_ffs(unsigned int x) -> int;
+static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
+                                     const unsigned int cluster_size,
+                                     const uint64_t mft_lcn,
+                                     const uint64_t mftmirr_lcn,
+                                     const uint32_t mft_record_size,
+                                     const uint32_t index_block_size)
+    -> std::expected<std::pair<std::array<std::byte, NTFS_SECTOR_SIZE>,
+                               std::array<std::byte, NTFS_SECTOR_SIZE>>,
+                     std::string_view>;
 
 #ifdef HAVE_NCURSES
 #define INTER_NTFS_X 0
@@ -301,13 +312,15 @@ static void menu_write_ntfs_boot_sector_ncurses(disk_t &disk_car,
 }
 #endif
 
-static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
-                                    const unsigned int cluster_size,
-                                    const uint64_t mft_lcn,
-                                    const uint64_t mftmirr_lcn,
-                                    const uint32_t mft_record_size,
-                                    const uint32_t index_block_size,
-                                    const bool expert, char **current_cmd)
+static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
+                                     const unsigned int cluster_size,
+                                     const uint64_t mft_lcn,
+                                     const uint64_t mftmirr_lcn,
+                                     const uint32_t mft_record_size,
+                                     const uint32_t index_block_size)
+    -> std::expected<std::pair<std::array<std::byte, NTFS_SECTOR_SIZE>,
+                               std::array<std::byte, NTFS_SECTOR_SIZE>>,
+                     std::string_view>
 {
   std::array<std::byte, NTFS_SECTOR_SIZE> orgboot;
   std::array<std::byte, NTFS_SECTOR_SIZE> newboot;
@@ -316,13 +329,12 @@ static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
   if (disk_car.pread(disk_car, orgboot,
                      partition.part_offset) != orgboot.size())
   {
-    log_error("create_ntfs_boot_sector: Can't read boot sector.");
+    log_error("create_ntfs_boot_sectors: Can't read boot sector.");
     orgboot.fill(std::byte{0});
   }
   if (cluster_size == 0)
   {
-    ; // display_message("NTFS Bad extrapolation.\n");
-    return;
+    return std::unexpected("NTFS Bad extrapolation.");
   }
   newboot = orgboot;
   memcpy(ntfs_header->system_id, "NTFS    ", 8);
@@ -384,16 +396,7 @@ static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
         "Extrapolated boot sector and current boot sector are identical."
     );
   }
-  if (*current_cmd != nullptr)
-  {
-    menu_write_ntfs_boot_sector_cli(disk_car, partition, orgboot, newboot,
-                                    current_cmd, expert);
-    return;
-  }
-#ifdef HAVE_NCURSES
-  menu_write_ntfs_boot_sector_ncurses(disk_car, partition, orgboot, newboot,
-                                      expert);
-#endif
+  return std::pair{orgboot, newboot};
 }
 
 static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
@@ -817,10 +820,24 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
     if (index_block_size % 512 != 0 || index_block_size == 0)
       index_block_size = 4096;
     log_info("ntfs_find_mft: index_block_size    {}", index_block_size);
-    create_ntfs_boot_sector(disk_car, partition,
+    auto expected_bootsectors = create_ntfs_boot_sectors(disk_car, partition,
                             sectors_per_cluster * disk_car.sector_size, mft_lcn,
-                            mftmirr_lcn, mft_record_size, index_block_size,
-                            expert, current_cmd);
+                            mftmirr_lcn, mft_record_size, index_block_size);
+    if (expected_bootsectors) {
+      auto &[orgboot, newboot] = *expected_bootsectors;
+      if (*current_cmd != nullptr)
+      {
+        menu_write_ntfs_boot_sector_cli(disk_car, partition, orgboot, newboot,
+                                        current_cmd, expert);
+      }
+#ifdef HAVE_NCURSES
+      else
+        menu_write_ntfs_boot_sector_ncurses(disk_car, partition, orgboot,
+                                            newboot, expert);
+#endif
+    }
+    else
+      ; // display_message(expected_bootsectors.error());
     /* TODO: ask if the user want to continue the search of MFT */
   }
   else
