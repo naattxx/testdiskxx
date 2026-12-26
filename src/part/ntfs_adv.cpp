@@ -128,7 +128,7 @@ static void ntfs_dump(disk_t &disk_car, const partition_t &partition,
                       std::span<std::byte, NTFS_SECTOR_SIZE> newboot,
                       char **current_cmd)
 {
-  log_info("     Rebuild Boot sector           Boot sector\n");
+  log_info("     Rebuild Boot sector           Boot sector");
   ; // dump2_log(newboot, orgboot, NTFS_SECTOR_SIZE);
   if (current_cmd == nullptr || *current_cmd == nullptr)
   {
@@ -143,7 +143,7 @@ static void ntfs_write_boot_sector(
     std::span<std::byte, NTFS_SECTOR_SIZE> newboot
 )
 {
-  log_info("Write new boot!\n");
+  log_info("Write new boot!");
   /* Reset information about backup boot sector */
   partition.sb_offset = 0;
   /* Write boot sector and backup boot sector */
@@ -218,7 +218,7 @@ static void menu_write_ntfs_boot_sector_cli(
     }
     else
     {
-      log_info("Don't write new NTFS boot sector and backup boot sector!\n");
+      log_info("Don't write new NTFS boot sector and backup boot sector!");
       return;
     }
   }
@@ -316,7 +316,7 @@ static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
   if (disk_car.pread(disk_car, orgboot,
                      partition.part_offset) != orgboot.size())
   {
-    log_error("create_ntfs_boot_sector: Can't read boot sector.\n");
+    log_error("create_ntfs_boot_sector: Can't read boot sector.");
     orgboot.fill(std::byte{0});
   }
   if (cluster_size == 0)
@@ -372,16 +372,16 @@ static void create_ntfs_boot_sector(disk_t &disk_car, partition_t &partition,
   ntfs_header->marker   = to_little_endian(0xAA55);
   if (newboot != orgboot)
   {
-    log_warning("             New / Current boot sector\n");
+    log_warning("             New / Current boot sector");
     log_ntfs2_info(ntfs_header, org_ntfs_header);
     log_warning(
-        "Extrapolated boot sector and current boot sector are different.\n"
+        "Extrapolated boot sector and current boot sector are different."
     );
   }
   else
   {
     log_info(
-        "Extrapolated boot sector and current boot sector are identical.\n"
+        "Extrapolated boot sector and current boot sector are identical."
     );
   }
   if (*current_cmd != nullptr)
@@ -416,7 +416,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
   if (*mft_record_size < 42)
   {
     if (verbose > 0)
-      log_warning("read_mft_info failed: mft_record_size < 42\n");
+      log_warning("read_mft_info failed: mft_record_size < 42");
     return 2;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
@@ -432,7 +432,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
       reinterpret_cast<const char *>(record) > buffer.data() + sizeof(buffer))
   {
     if (verbose < 0)
-      log_warning("read_mft_info failed: bad record.\n");
+      log_warning("read_mft_info failed: bad record.");
     return 2;
   }
   attr80 = reinterpret_cast<const ntfs_attribnonresident *>(
@@ -523,14 +523,11 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
   }
   if (verbose > 0)
   {
-    log_warning("read_mft_info failed\n");
-    log_warning("ntfs_find_mft: sectors_per_cluster invalid\n");
-    log_warning("ntfs_find_mft: mft_lcn             {}\n",
-                (long long unsigned int)*mft_lcn);
-    log_warning("ntfs_find_mft: mftmirr_lcn         {}\n",
-                (long long unsigned int)*mftmirr_lcn);
+    log_warning("read_mft_info failed");
+    log_warning("ntfs_find_mft: sectors_per_cluster invalid");
+    log_warning("ntfs_find_mft: mft_lcn             {}", *mft_lcn);
+    log_warning("ntfs_find_mft: mftmirr_lcn         {}", *mftmirr_lcn);
     log_warning("ntfs_find_mft: mft_record_size     {}\n", *mft_record_size);
-    log_warning("\n");
   }
   *sectors_per_cluster = 0;
   return 3;
@@ -549,7 +546,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
   unsigned int mft_record_size     = 1024;
   info_mft_t info_mft[MAX_INFO_MFT];
   unsigned int nbr_mft = 0;
-  log_info("rebuild_NTFS_BS\n");
+  log_trace(__func__);
 #ifdef HAVE_NCURSES
   aff_copy(stdscr);
   wmove(stdscr, 4, 0);
@@ -606,16 +603,14 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
         if (res == 1)
         {
           int tmp;
-          log_info("mft at {}\n", (long long unsigned)sector);
+          log_info("mft at {}", sector);
           tmp = read_mft_info(disk_car, partition, sector, verbose,
                               &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
                               &mft_record_size);
           if (tmp == 0)
           {
-            log_info("ntfs_find_mft: mft_lcn             {}\n",
-                     (long long unsigned int)mft_lcn);
-            log_info("ntfs_find_mft: mftmirr_lcn         {}\n",
-                     (long long unsigned int)mftmirr_lcn);
+            log_info("ntfs_find_mft: mft_lcn             {}", mft_lcn);
+            log_info("ntfs_find_mft: mftmirr_lcn         {}", mftmirr_lcn);
             if (!expert
 #ifdef HAVE_NCURSES
                             ||
@@ -653,10 +648,8 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
       wrefresh(stdscr);
       if (check_enter_key_or_s(stdscr))
       {
-        log_info(
-            "Search mft stopped: %10llu/%llu\n", (long long unsigned)sector,
-            (long long unsigned)(partition.part_size / disk_car->sector_size)
-        );
+        log_info("Search mft stopped: {:10}/{}", sector,
+                 partition.part_size / disk_car->sector_size);
         ind_stop = 1;
       }
     }
@@ -696,16 +689,14 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
         if (res == 1)
         {
           int tmp;
-          log_info("mft at {}\n", (long long unsigned)sector);
+          log_info("mft at {}", sector);
           tmp = read_mft_info(disk_car, partition, sector, verbose,
                               &sectors_per_cluster, &mft_lcn, &mftmirr_lcn,
                               &mft_record_size);
           if (tmp == 0)
           {
-            log_info("ntfs_find_mft: mft_lcn             {}\n",
-                     (long long unsigned int)mft_lcn);
-            log_info("ntfs_find_mft: mftmirr_lcn         {}\n",
-                     (long long unsigned int)mftmirr_lcn);
+            log_info("ntfs_find_mft: mft_lcn             {}", mft_lcn);
+            log_info("ntfs_find_mft: mftmirr_lcn         {}", mftmirr_lcn);
             if (!expert
 #ifdef HAVE_NCURSES
                             ||
@@ -758,7 +749,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
                      sec_per_cluster) *
                 disk_car.sector_size;
             if (find_partition == 0)
-              log_info("Potential partition:\n");
+              log_info("Potential partition:");
             log_partition(disk_car, partition);
             find_partition        = 1;
             partition.part_offset = tmp;
@@ -791,12 +782,10 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
     // 0x90 AT_INDEX_ROOT
     const ntfs_attribheader *attr90;
     unsigned int index_block_size = 4096;
-    log_info("ntfs_find_mft: sectors_per_cluster {}\n", sectors_per_cluster);
-    log_info("ntfs_find_mft: mft_lcn             {}\n",
-             (long long unsigned int)mft_lcn);
-    log_info("ntfs_find_mft: mftmirr_lcn         {}\n",
-             (long long unsigned int)mftmirr_lcn);
-    log_info("ntfs_find_mft: mft_record_size     {} bytes\n", mft_record_size);
+    log_info("ntfs_find_mft: sectors_per_cluster {}", sectors_per_cluster);
+    log_info("ntfs_find_mft: mft_lcn             {}", mft_lcn);
+    log_info("ntfs_find_mft: mftmirr_lcn         {}", mftmirr_lcn);
+    log_info("ntfs_find_mft: mft_record_size     {} bytes", mft_record_size);
     /* Read "root directory" in MFT */
     if (std::cmp_not_equal(
             disk_car.pread(
@@ -827,7 +816,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
     }
     if (index_block_size % 512 != 0 || index_block_size == 0)
       index_block_size = 4096;
-    log_info("ntfs_find_mft: index_block_size    {}\n", index_block_size);
+    log_info("ntfs_find_mft: index_block_size    {}", index_block_size);
     create_ntfs_boot_sector(disk_car, partition,
                             sectors_per_cluster * disk_car.sector_size, mft_lcn,
                             mftmirr_lcn, mft_record_size, index_block_size,
@@ -836,7 +825,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
   }
   else
   {
-    log_error("Failed to rebuild NTFS boot sector.\n");
+    log_error("Failed to rebuild NTFS boot sector.");
   }
   return 0;
 }
