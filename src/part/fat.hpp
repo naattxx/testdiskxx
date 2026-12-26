@@ -26,6 +26,8 @@
 #include "src/common.hpp"
 
 #include "fat_common.hpp"
+#include <string>
+#include <vector>
 /*@
   @ requires \valid(disk);
   @ requires valid_disk(disk);
@@ -180,9 +182,9 @@ auto check_FAT(disk_t &disk, partition_t &partition, const int verbose) -> int;
   @ requires valid_partition(partition);
   @ requires separation: \separated(disk, partition, fat_header);
   @*/
-auto test_FAT(disk_t &disk, const struct fat_boot_sector *fat_header,
+auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
               const partition_t &partition, const int verbose,
-              const bool dump_ind) -> int;
+              const bool dump_ind, std::vector<std::string> &notes) -> int;
 
 /*@
   @ requires \valid(disk);

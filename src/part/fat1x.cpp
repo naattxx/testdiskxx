@@ -26,6 +26,8 @@
 #include <cstring>
 #include <memory>
 #include <span>
+#include <string>
+#include <vector>
 #include "src/common.hpp"
 #include "src/intrf.hpp"
 #include "src/lang.h"
@@ -117,9 +119,10 @@ auto fat1x_boot_sector(disk_t &disk_car, partition_t &partition,
         screen_buffer_add("fat1x_boot_sector: Can't read boot sector.\n");
         memset(buffer_bs, 0, FAT1x_BOOT_SECTOR_SIZE);
       }
+      std::vector<std::string> notes; //TODO: return the notes
       if (test_FAT(disk_car,
                    std::start_lifetime_as<struct fat_boot_sector>(buffer_bs),
-                   partition, verbose, false) == 0)
+                   partition, verbose, false, notes) == 0)
       {
         screen_buffer_add("OK\n");
         if (!expert)

@@ -356,9 +356,10 @@ auto check_FAT(disk_t &disk_car, partition_t &partition, const int verbose)
 #endif
     return 1;
   }
+  std::vector<std::string> notes; //TODO: return the notes
   if (test_FAT(disk_car,
                std::start_lifetime_as<struct fat_boot_sector>(buffer.data()),
-               partition, verbose, false) != 0)
+               partition, verbose, false, notes) != 0)
   {
 #ifndef DISABLED_FOR_FRAMAC
     if (verbose > 0)
@@ -654,7 +655,7 @@ prev_cluster)==cluster) return prev_cluster;
 
 auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
               const partition_t &partition, const int verbose,
-              const bool dump_ind) -> int
+              const bool dump_ind, std::vector<std::string> &notes) -> int
 {
   uint64_t start_fat1;
   uint64_t start_fat2;
@@ -683,7 +684,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
       fat_header->ignored[0] != 0xe9)
   {
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add(msg_CHKFAT_BAD_JUMP);
+    notes.emplace_back(msg_CHKFAT_BAD_JUMP);
     log_error(msg_CHKFAT_BAD_JUMP);
 #endif
     return 1;
@@ -701,7 +702,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     break;
   default:
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add(msg_CHKFAT_SECT_CLUSTER);
+    notes.emplace_back(msg_CHKFAT_SECT_CLUSTER);
     log_error(msg_CHKFAT_SECT_CLUSTER);
 #endif
     return 1;
@@ -710,7 +711,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   {
   case 1:
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add("check_FAT: Unusual, only one FAT\n");
+    notes.emplace_back("check_FAT: Unusual, only one FAT");
     log_warning("check_FAT: Unusual, only one FAT");
 #endif
     break;
@@ -718,7 +719,8 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     break;
   default:
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add("check_FAT: Bad number {} of FAT\n", fat_header->fats);
+    notes.emplace_back(std::format("check_FAT: Bad number {} of FAT",
+                                   fat_header->fats));
     log_error("check_FAT: Bad number {} of FAT", fat_header->fats);
 #endif
     return 1;
@@ -726,11 +728,10 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   if (fat_sector_size(fat_header) != disk_car.sector_size)
   {
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add(
-        "check_FAT: number of bytes per sector mismatches {} (FAT) != {} "
-        "(HD)\n",
+    notes.emplace_back(std::format(
+        "check_FAT: number of bytes per sector mismatches {} (FAT) != {} (HD)",
         fat_sector_size(fat_header), disk_car.sector_size
-    );
+    ));
     log_error(
         "check_FAT: number of bytes per sector mismatches {} (FAT) != {} "
         "(HD)",
@@ -761,8 +762,9 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   if (fat_header->media != 0xF0 && fat_header->media < 0xF8)
   { /* Legal values are 0xF0, 0xF8-0xFF */
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add("check_FAT: Bad media descriptor (0x%02x!=0xf8)\n",
-                      fat_header->media);
+    notes.emplace_back(std::format(
+        "check_FAT: Bad media descriptor (0x{:02x}!=0xf8)", fat_header->media
+    ));
     log_error("check_FAT: Bad media descriptor (0x{:02x}!=0xf8)s",
               fat_header->media);
 #endif
@@ -780,15 +782,15 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     }
     if (fat_sectors(fat_header) == 0)
     {
-      screen_buffer_add(msg_CHKFAT_SIZE);
+      notes.emplace_back(msg_CHKFAT_SIZE);
       log_error(msg_CHKFAT_SIZE);
     }
     if (to_little_endian(fat_header->reserved) != 1)
     {
-      screen_buffer_add(
-          "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
-          "1.\n",
-          to_little_endian(fat_header->reserved)
+      notes.emplace_back(
+          std::format("check_FAT: Unusual number of reserved sectors {} (FAT), "
+                      "should be 1.",
+                      to_little_endian(fat_header->reserved))
       );
       log_warning(
           "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
@@ -801,7 +803,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         (get_dir_entries(fat_header) % 16 != 0))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_ENTRY);
+      notes.emplace_back(msg_CHKFAT_ENTRY);
       log_error(msg_CHKFAT_ENTRY);
 #endif
       return 1;
@@ -810,7 +812,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         (to_little_endian(fat_header->fat_length) == 0))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_SECTPFAT);
+      notes.emplace_back(msg_CHKFAT_SECTPFAT);
       log_error(msg_CHKFAT_SECTPFAT);
 #endif
       return 1;
@@ -822,13 +824,15 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (memcmp(buffer + FAT_NAME1, "FAT12   ", 8) != 0) /* 2 Mo max */
     {
-      screen_buffer_add("Should be marked as FAT12\n");
+      notes.emplace_back("Should be marked as FAT12");
       log_warning("Should be marked as FAT12");
     }
     if (fat_header->media != 0xF0)
     {
-      screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf0)\n",
-                        fat_header->media);
+      notes.emplace_back(
+          std::format("check_FAT: Unusual media descriptor (0x{:02x}!=0xf0)",
+                      fat_header->media)
+      );
       log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf0)",
                   fat_header->media);
     }
@@ -846,10 +850,10 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     }
     if (to_little_endian(fat_header->reserved) != 1)
     {
-      screen_buffer_add(
-          "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
-          "1.\n",
-          to_little_endian(fat_header->reserved)
+      notes.emplace_back(
+          std::format("check_FAT: Unusual number of reserved sectors {} (FAT), "
+                      "should be 1.",
+                      to_little_endian(fat_header->reserved))
       );
       log_warning(
           "check_FAT: Unusual number of reserved sectors {} (FAT), should be "
@@ -861,7 +865,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (to_little_endian(fat_header->fat_length) == 0)
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_SECTPFAT);
+      notes.emplace_back(msg_CHKFAT_SECTPFAT);
       log_error(msg_CHKFAT_SECTPFAT);
 #endif
       return 1;
@@ -870,7 +874,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         (get_dir_entries(fat_header) % 16 != 0))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_ENTRY);
+      notes.emplace_back(msg_CHKFAT_ENTRY);
       log_error(msg_CHKFAT_ENTRY);
 #endif
       return 1;
@@ -882,13 +886,15 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (memcmp(buffer + FAT_NAME1, "FAT16   ", 8) != 0)
     {
-      screen_buffer_add("Should be marked as FAT16\n");
+      notes.emplace_back("Should be marked as FAT16");
       log_warning("Should be marked as FAT16");
     }
     if (fat_header->media != 0xF8)
     { /* the only value I have ever seen is 0xF8 */
-      screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
-                        fat_header->media);
+      notes.emplace_back(
+          std::format("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
+                      fat_header->media)
+      );
       log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
                   fat_header->media);
     }
@@ -908,7 +914,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (fat_sectors(fat_header) != 0)
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_SIZE);
+      notes.emplace_back(msg_CHKFAT_SIZE);
       log_error(msg_CHKFAT_SIZE);
 #endif
       return 1;
@@ -916,7 +922,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (get_dir_entries(fat_header) != 0)
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add(msg_CHKFAT_ENTRY);
+      notes.emplace_back(msg_CHKFAT_ENTRY);
       log_error(msg_CHKFAT_ENTRY);
 #endif
       return 1;
@@ -924,7 +930,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if ((fat_header->version[0] != 0) || (fat_header->version[1] != 0))
     {
-      screen_buffer_add(msg_CHKFAT_BADFAT32VERSION);
+      notes.emplace_back(msg_CHKFAT_BADFAT32VERSION);
       log_error(msg_CHKFAT_BADFAT32VERSION);
     }
 #endif
@@ -932,7 +938,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
         (to_little_endian(fat_header->root_cluster) >= 2 + no_of_cluster))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add("Bad root_cluster\n");
+      notes.emplace_back("Bad root_cluster");
       log_error("Bad root_cluster");
 #endif
       return 1;
@@ -946,21 +952,25 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
     if (memcmp(buffer + FAT_NAME2, "FAT32   ", 8) != 0)
     {
-      screen_buffer_add("Should be marked as FAT32\n");
+      notes.emplace_back("Should be marked as FAT32");
       log_warning("Should be marked as FAT32");
     }
     if (fat_header->media != 0xF8)
     { /* the only value I have ever seen is 0xF8 */
-      screen_buffer_add("check_FAT: Unusual media descriptor (0x%02x!=0xf8)\n",
-                        fat_header->media);
+      notes.emplace_back(
+          std::format("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
+                      fat_header->media)
+      );
       log_warning("check_FAT: Unusual media descriptor (0x{:02x}!=0xf8)",
                   fat_header->media);
     }
     if (fat_header->BS_DrvNum != 0 &&
         (fat_header->BS_DrvNum < 0x80 || fat_header->BS_DrvNum > 0x87))
     {
-      screen_buffer_add("Warning: Unusual drive number (0x%02x!=0x80)\n",
-                        fat_header->BS_DrvNum);
+      notes.emplace_back(
+          std::format("Warning: Unusual drive number (0x{:02x}!=0x80)",
+                      fat_header->BS_DrvNum)
+      );
       log_warning("Warning: Unusual drive number (0x{:02x}!=0x80)",
                   fat_header->BS_DrvNum);
     }
@@ -971,11 +981,10 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
     if (part_size > partition.part_size / fat_sector_size(fat_header))
     {
 #ifndef DISABLED_FOR_FRAMAC
-      screen_buffer_add("Error: size boot_sector {} > partition {}\n",
-                        static_cast<long unsigned>(part_size),
-                        static_cast<long unsigned>(
-                            partition.part_size / fat_sector_size(fat_header)
-                        ));
+      notes.emplace_back(
+          std::format("Error: size boot_sector {} > partition {}", part_size,
+                      partition.part_size / fat_sector_size(fat_header))
+      );
       log_error("test_FAT size boot_sector {} > partition {}", part_size,
                 (partition.part_size / fat_sector_size(fat_header)));
 #endif
@@ -1008,7 +1017,7 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
   if (fat_length < fat_length_calc)
   {
 #ifndef DISABLED_FOR_FRAMAC
-    screen_buffer_add(msg_CHKFAT_SECTPFAT);
+    notes.emplace_back(msg_CHKFAT_SECTPFAT);
 #endif
     return 1;
   }
@@ -1017,19 +1026,19 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #ifndef DISABLED_FOR_FRAMAC
   if (to_little_endian(fat_header->heads) != disk_car.geom.heads_per_cylinder)
   {
-    screen_buffer_add(
-        "Warning: number of heads/cylinder mismatches {} (FAT) != {} (HD)\n",
+    notes.emplace_back(std::format(
+        "Warning: number of heads/cylinder mismatches {} (FAT) != {} (HD)",
         to_little_endian(fat_header->heads), disk_car.geom.heads_per_cylinder
-    );
+    ));
     log_warning("heads/cylinder {} (FAT) != {} (HD)", to_little_endian(fat_header->heads),
                 disk_car.geom.heads_per_cylinder);
   }
   if (to_little_endian(fat_header->secs_track) != disk_car.geom.sectors_per_head)
   {
-    screen_buffer_add(
-        "Warning: number of sectors per track mismatches {} (FAT) != {} (HD)\n",
+    notes.emplace_back(std::format(
+        "Warning: number of sectors per track mismatches {} (FAT) != {} (HD)",
         to_little_endian(fat_header->secs_track), disk_car.geom.sectors_per_head
-    );
+    ));
     log_warning("sect/track {} (FAT) != {} (HD)",
                 to_little_endian(fat_header->secs_track), disk_car.geom.sectors_per_head);
   }
@@ -1161,7 +1170,8 @@ auto recover_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
                  const int backup) -> int
 {
   int efi = 0;
-  if (test_FAT(disk_car, fat_header, partition, verbose, dump_ind))
+  std::vector<std::string> notes; //TODO: return the notes
+  if (test_FAT(disk_car, fat_header, partition, verbose, dump_ind, notes))
     return 1;
   partition.part_size =
       static_cast<uint64_t>(fat_sectors(fat_header) > 0

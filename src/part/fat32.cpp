@@ -188,7 +188,7 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
                std::start_lifetime_as<struct fat_boot_sector>(
                    boot_sectors.original.bootsector.data()
                ),
-               partition, verbose, false) == 0)
+               partition, verbose, false, boot_sectors.original.notes) == 0)
   {
     if (partition.upart_type == UP_FAT32)
     {
@@ -216,7 +216,7 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
                std::start_lifetime_as<struct fat_boot_sector>(
                    boot_sectors.backup.bootsector.data()
                ),
-               partition, verbose, false) == 0)
+               partition, verbose, false, boot_sectors.backup.notes) == 0)
   {
     if (partition.upart_type == UP_FAT32)
     {
@@ -270,20 +270,28 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
 }
 
 [[nodiscard]] auto fat32_boot_sectors::raw_bootsector::
-    status_text() const noexcept -> std::string_view
+    status_text() const noexcept -> std::string
 {
   switch (bootsector_status)
   {
+    namespace sv = std::views;
     using enum status;
   case OK:
-    return "OK";
+    return sv::concat(sv::single("OK"), notes) | sv::join_with('\n') |
+           std::ranges::to<std::string>();
   case BAD:
-    return "BAD";
+    return sv::concat(sv::single("BAD"), notes) | sv::join_with('\n') |
+           std::ranges::to<std::string>();
   case CANNOT_READ:
-    return "Can't read boot sector.";
+    return sv::concat(sv::single("Can't read boot sector."), notes) |
+           sv::join_with('\n') | std::ranges::to<std::string>();
   case OTHER_FAT:
-    return "OK\n"
-           "Warning: valid FAT bootsector but not a FAT32 one!";
+    return sv::concat(
+               sv::single("OK\n"
+                          "Warning: valid FAT bootsector but not a FAT32 one!"),
+               notes
+           ) |
+           sv::join_with('\n') | std::ranges::to<std::string>();
   default:
     std::unreachable();
   }

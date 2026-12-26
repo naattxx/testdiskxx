@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -46,10 +45,11 @@ class fat32_boot_sectors
 
   private:
     status bootsector_status;
+    std::vector<std::string> notes;
 
   public:
     std::vector<std::byte> bootsector;
-    [[nodiscard]] auto status_text() const noexcept -> std::string_view;
+    [[nodiscard]] auto status_text() const noexcept -> std::string;
   };
 
 public:
