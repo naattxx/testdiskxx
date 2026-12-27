@@ -897,7 +897,7 @@ auto recover_i386_logical(disk_t &disk, const unsigned char *buffer,
   if (partition.part_offset == 0)
     return 1;
   i386_entry2partition(disk, partition.part_offset, partition, p,
-                       STATUS_DELETED, 0, 0, 0);
+                       STATUS_DELETED, 0, 0, false);
   partition.order = NO_ORDER;
   return 0;
 }

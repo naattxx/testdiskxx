@@ -341,7 +341,7 @@ void interface_adv(disk_t &disk, const int verbose, const bool dump,
                    const bool expert)
 {
   log_info("\nInterface Advanced\n");
-  list_part_t list_part = disk.arch->read_part(disk, verbose, 0);
+  list_part_t list_part = disk.arch->read_part(disk, verbose, false);
   log_all_partitions(disk, list_part);
 
   auto screen = App::Fullscreen();

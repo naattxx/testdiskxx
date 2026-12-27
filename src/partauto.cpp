@@ -58,7 +58,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
 #endif
     {
         arch = &arch_none;
-        list_part = arch_none.read_part(*this, verbose, 0);
+        list_part = arch_none.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
         if (!list_part.empty() && list_part.front().upart_type == UP_UNK)
         {
@@ -69,7 +69,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_xbox;
-        list_part = arch_xbox.read_part(*this, verbose, 0);
+        list_part = arch_xbox.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif
@@ -77,7 +77,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_gpt;
-        list_part = arch_gpt.read_part(*this, verbose, 0);
+        list_part = arch_gpt.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif
@@ -85,7 +85,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_humax;
-        list_part = arch_humax.read_part(*this, verbose, 0);
+        list_part = arch_humax.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif
@@ -93,7 +93,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_i386;
-        list_part = arch_i386.read_part(*this, verbose, 0);
+        list_part = arch_i386.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif
@@ -101,7 +101,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_sun;
-        list_part = arch_sun.read_part(*this, verbose, 0);
+        list_part = arch_sun.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif
@@ -109,7 +109,7 @@ void disk_t::autodetect_arch(const arch_fnct_t *default_arch) noexcept
     if (list_part.empty())
     {
         arch = &arch_mac;
-        list_part = arch_mac.read_part(*this, verbose, 0);
+        list_part = arch_mac.read_part(*this, verbose, false);
         /*@ assert valid_list_part(list_part); */
     }
 #endif

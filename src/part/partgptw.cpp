@@ -197,7 +197,7 @@ static auto write_part_gpt_i386(disk_t &disk_car, const list_part_t &list_part)
     new_partition.part_size = disk_car.disk_size - new_partition.part_offset;
     std::ignore = insert_new_partition(list_part_i386, new_partition, false);
   }
-  arch_i386.write_part(disk_car, list_part_i386, 0, 0);
+  arch_i386.write_part(disk_car, list_part_i386, false, 0);
   return 0;
 }
 
