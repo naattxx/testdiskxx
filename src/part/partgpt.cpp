@@ -66,14 +66,14 @@
   @ requires \valid(partition);
   @*/
 static auto check_part_gpt(disk_t &disk, const int verbose,
-                           partition_t &partition, const int saveheader) -> int;
+                           partition_t &partition, const bool saveheader) -> int;
 
 /*@
   @ requires \valid(disk_car);
   @ ensures  valid_list_part(\result);
   @*/
 static auto read_part_gpt(disk_t &disk_car, const int verbose,
-                          const int saveheader) -> list_part_t;
+                          const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -216,7 +216,7 @@ extern const arch_fnct_t arch_gpt = {
   @*/
 // ensures  valid_list_part(\result);
 static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
-                              const int saveheader, const uint64_t hdr_lba)
+                              const bool saveheader, const uint64_t hdr_lba)
     -> list_part_t
 {
   struct gpt_hdr *gpt;
@@ -408,7 +408,7 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
   return new_list_part;
 }
 
-auto read_part_gpt(disk_t &disk, const int verbose, const int saveheader)
+auto read_part_gpt(disk_t &disk, const int verbose, const bool saveheader)
     -> list_part_t
 {
   list_part_t list_part;
@@ -548,7 +548,7 @@ static void init_structure_gpt(const disk_t &disk_car, list_part_t &list_part,
 }
 
 static auto check_part_gpt(disk_t &disk, const int verbose,
-                           partition_t &partition, const int saveheader) -> int
+                           partition_t &partition, const bool saveheader) -> int
 {
   int ret = 0;
   // unsigned int old_levels;
@@ -610,7 +610,7 @@ static auto check_part_gpt(disk_t &disk, const int verbose,
     log_error("check_part_gpt failed for partition");
     log_partition(disk, partition);
     aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk, partition);
-    if (saveheader > 0)
+    if (saveheader)
     {
       save_header(disk, partition, verbose);
     }

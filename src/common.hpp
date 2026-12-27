@@ -770,11 +770,11 @@ struct arch_fnct_t
     const char *part_name;
     const char *part_name_option;
     const char *msg_part_type;
-    list_part_t (*read_part)(disk_t &disk, const int verbose, const int saveheader);
+    list_part_t (*read_part)(disk_t &disk, const int verbose, const bool saveheader);
     int (*write_part)(disk_t &disk, const list_part_t &list_part, const bool ro, const int verbose);
     void (*init_part_order)(const disk_t &disk, list_part_t &list_part);
     CHSgeometry_t (*get_geometry_from_mbr)(const unsigned char *buffer, const int verbose);
-    int (*check_part)(disk_t &disk, const int verbose, partition_t &partition, const int saveheader);
+    int (*check_part)(disk_t &disk, const int verbose, partition_t &partition, const bool saveheader);
     int (*write_MBR_code)(disk_t &disk);
     void (*set_prev_status)(const disk_t &disk, partition_t &partition);
     void (*set_next_status)(const disk_t &disk, partition_t &partition);

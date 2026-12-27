@@ -49,8 +49,11 @@ static void display_version() noexcept
         ; // << "OS: " << get_os() << '\n';
 }
 
-static auto display_disk_list(list_disk_t list_disk, const TESTDISK_O testdisk_mode, const int create_backup, const int safe,
-                             const int saveheader, const UNIT unit, const int verbose) noexcept -> int
+static auto display_disk_list(list_disk_t list_disk,
+                              const TESTDISK_O testdisk_mode,
+                              const int create_backup, const bool safe,
+                              const bool saveheader, const UNIT unit,
+                              const int verbose) noexcept -> int
 {
     std::println("Please wait...");
     /* Scan for available device only if no device or image has been supplied in parameter */
@@ -73,7 +76,7 @@ static auto display_disk_list(list_disk_t list_disk, const TESTDISK_O testdisk_m
     /* Activate the cache */
     for (disk_t &disk : list_disk)
         disk = new_diskcache(disk, testdisk_mode);
-    if (safe == 0)
+    if (safe)
         hd_update_all_geometry(list_disk);
     for (disk_t &disk : list_disk)
     {
@@ -292,7 +295,7 @@ auto main(int argc, char **argv) -> int
     for (disk_t& disk : list_disk)
         disk = new_diskcache(disk, testdisk_mode);
 
-    if(safe==0)
+    if(!safe)
         hd_update_all_geometry(list_disk);
     log_disk_list(list_disk);
 

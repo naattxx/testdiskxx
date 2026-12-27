@@ -83,7 +83,7 @@
   @ requires \valid(partition);
   @*/
 static auto check_part_none(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader)
+                            partition_t &partition, const bool saveheader)
     -> int;
 
 /*@
@@ -102,7 +102,7 @@ static auto get_geometry_from_nonembr(const unsigned char *buffer,
   @ ensures  valid_list_part(\result);
   @*/
 static auto read_part_none(disk_t &disk_car, const int verbose,
-                           const int saveheader) -> list_part_t;
+                           const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid_read(disk_car);
@@ -268,7 +268,7 @@ static auto get_geometry_from_nonembr(const unsigned char *buffer,
 }
 
 static auto read_part_none(disk_t &disk, const int verbose,
-                           const int saveheader) -> list_part_t
+                           const bool saveheader) -> list_part_t
 {
   list_part_t list_part;
   partition_t partition(&arch_none);
@@ -426,7 +426,8 @@ static void init_structure_none(const disk_t &disk_car, list_part_t &list_part,
 }
 
 static auto check_part_none(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader) -> int
+                            partition_t &partition, const bool saveheader)
+    -> int
 {
   int ret = 0;
 #ifndef DISABLED_FOR_FRAMAC

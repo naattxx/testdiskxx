@@ -36,6 +36,6 @@ auto ask_structure(disk_t &disk_car, const list_part_t &partition, const int ver
   @ requires \valid(disk_car);
   @ requires valid_disk(disk_car);
   @*/
-void interface_list(disk_t &disk_car, const int verbose, const int saveheader, const int backup);
+void interface_list(disk_t &disk_car, const int verbose, const bool saveheader, const int backup);
 
 #endif

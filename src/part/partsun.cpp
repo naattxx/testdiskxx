@@ -50,7 +50,8 @@
 #include "ufs.hpp"
 
 static auto check_part_sun(disk_t &disk_car, const int verbose,
-                           partition_t &partition, const int saveheader) -> int;
+                           partition_t &partition, const bool saveheader)
+    -> int;
 /*@
   @ requires \valid_read(buffer + (0 .. 0x200-1));
   @ requires \valid(geometry);
@@ -68,7 +69,7 @@ static auto get_geometry_from_sunmbr(const unsigned char *buffer,
   @*/
 // ensures  valid_list_part(\result);
 static auto read_part_sun(disk_t &disk_car, const int verbose,
-                          const int saveheader) -> list_part_t;
+                          const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -206,7 +207,7 @@ static auto get_geometry_from_sunmbr(const unsigned char *buffer,
 }
 
 static auto read_part_sun(disk_t &disk_car, const int verbose,
-                          const int saveheader) -> list_part_t
+                          const bool saveheader) -> list_part_t
 {
   unsigned int i;
   sun_disklabel *sunlabel;
@@ -409,7 +410,7 @@ static void init_structure_sun(const disk_t &disk_car, list_part_t &list_part,
 }
 
 static auto check_part_sun(disk_t &disk_car, const int verbose,
-                           partition_t &partition, const int saveheader) -> int
+                           partition_t &partition, const bool saveheader) -> int
 {
   int ret = 0;
   switch (partition.part_type_sun)
@@ -452,7 +453,7 @@ static auto check_part_sun(disk_t &disk_car, const int verbose,
     log_error("check_part_sun failed for partition type {:02X}",
               partition.part_type_sun);
     aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk_car, partition);
-    if (saveheader > 0)
+    if (saveheader)
     {
       save_header(disk_car, partition, verbose);
     }

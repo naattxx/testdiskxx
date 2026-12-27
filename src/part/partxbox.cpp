@@ -47,7 +47,7 @@
   @ requires \valid(partition);
   @*/
 static auto check_part_xbox(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader)
+                            partition_t &partition, const bool saveheader)
     -> int;
 
 /*@
@@ -56,7 +56,7 @@ static auto check_part_xbox(disk_t &disk_car, const int verbose,
   @*/
 // ensures  valid_list_part(\result);
 static auto read_part_xbox(disk_t &disk_car, const int verbose,
-                           const int saveheader) -> list_part_t;
+                           const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid_read(disk_car);
@@ -161,7 +161,7 @@ static auto get_part_type_xbox(const partition_t &partition) -> unsigned int
 }
 
 static auto read_part_xbox(disk_t &disk_car, const int verbose,
-                           const int saveheader) -> list_part_t
+                           const bool saveheader) -> list_part_t
 {
   std::array<std::byte, 0x800> buffer;
   list_part_t new_list_part;
@@ -352,7 +352,7 @@ static void init_structure_xbox(const disk_t &disk_car, list_part_t &list_part,
 }
 
 static auto check_part_xbox(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader) -> int
+                            partition_t &partition, const bool saveheader) -> int
 {
   int ret = 0;
   if (partition.part_type_xbox == PXBOX_FATX)
@@ -373,7 +373,7 @@ static auto check_part_xbox(disk_t &disk_car, const int verbose,
     log_error("check_part_xbox failed for partition type {:02X}",
               partition.part_type_xbox);
     aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk_car, partition);
-    if (saveheader > 0)
+    if (saveheader)
     {
       save_header(disk_car, partition, verbose);
     }

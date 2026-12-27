@@ -129,7 +129,7 @@ static auto get_geometry_from_i386mbr(const unsigned char *buffer,
   @ requires separation: \separated(disk_car, list_part);
   @*/
 static auto get_ext_data_i386(disk_t &disk_car, list_part_t &list_part,
-                              const int verbose, const int saveheader)
+                              const int verbose, const bool saveheader)
     -> list_part_t;
 
 /*@
@@ -169,7 +169,7 @@ static auto diff(const unsigned char buffer[DEFAULT_SECTOR_SIZE],
   @ ensures  valid_list_part(\result);
   @*/
 static auto read_part_i386(disk_t &disk_car, const int verbose,
-                           const int saveheader) -> list_part_t;
+                           const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid(disk_car);
@@ -244,7 +244,7 @@ static auto erase_list_part_i386(disk_t &disk_car) -> int;
   @ requires separation: \separated(disk_car, partition);
   @*/
 static auto check_part_i386(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader)
+                            partition_t &partition, const bool saveheader)
     -> int;
 
 /*@
@@ -268,7 +268,7 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
                                  const struct partition_dos *p,
                                  const status_type_t status,
                                  const unsigned int order, const int verbose,
-                                 const int saveheader) -> int;
+                                 const bool saveheader) -> int;
 static auto errmsg_i386_entry2partition(const errcode_type_t errcode) -> const
     char *;
 
@@ -564,7 +564,7 @@ static void init_part_order_i386(const disk_t &disk_car, list_part_t &list_part)
 }
 
 static auto read_part_i386(disk_t &disk_car, const int verbose,
-                           const int saveheader) -> list_part_t
+                           const bool saveheader) -> list_part_t
 {
   unsigned int i;
   list_part_t new_list_part;
@@ -694,7 +694,7 @@ static auto get_ext_partition_i386(const list_part_t &list_part)
 }
 
 static auto get_ext_data_i386(disk_t &disk_car, list_part_t &list_part,
-                              const int verbose, const int saveheader)
+                              const int verbose, const bool saveheader)
     -> list_part_t
 {
   using std::optional;
@@ -1367,7 +1367,7 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
                                  const struct partition_dos *p,
                                  const status_type_t status,
                                  const unsigned int order, const int verbose,
-                                 const int saveheader) -> int
+                                 const bool saveheader) -> int
 {
   partition.reset(&arch_i386);
   partition.part_type_i386 = p->sys_ind;
@@ -1946,7 +1946,7 @@ static auto erase_list_part_i386(disk_t &disk) -> int
 }
 
 static auto check_part_i386(disk_t &disk_car, const int verbose,
-                            partition_t &partition, const int saveheader) -> int
+                            partition_t &partition, const bool saveheader) -> int
 {
   int ret = 0;
   switch (partition.part_type_i386)
@@ -2040,7 +2040,7 @@ static auto check_part_i386(disk_t &disk_car, const int verbose,
       log_warning("check_part_i386 {} type {:02X}: no test", partition.order,
                   partition.part_type_i386);
     }
-    if (saveheader > 0)
+    if (saveheader)
     {
       save_header(disk_car, partition, verbose);
     }
@@ -2051,7 +2051,7 @@ static auto check_part_i386(disk_t &disk_car, const int verbose,
     log_error("check_part_i386 failed for partition type {:02X}",
               partition.part_type_i386);
     aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk_car, partition);
-    if (saveheader > 0)
+    if (saveheader)
     {
       save_header(disk_car, partition, verbose);
     }

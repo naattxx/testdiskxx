@@ -46,7 +46,7 @@
   @*/
 // ensures  valid_list_part(\result);
 static auto read_part_humax(disk_t &disk_car, const int verbose,
-                            const int saveheader) -> list_part_t;
+                            const bool saveheader) -> list_part_t;
 
 /*@
   @ requires \valid_read(disk_car);
@@ -159,7 +159,7 @@ static auto get_part_type_humax(const partition_t &partition) -> unsigned int
 }
 
 static auto read_part_humax(disk_t &disk_car, const int verbose,
-                            const int saveheader) -> list_part_t
+                            const bool saveheader) -> list_part_t
 {
   unsigned int i;
   struct humaxlabel *humaxlabel;

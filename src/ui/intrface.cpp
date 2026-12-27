@@ -50,7 +50,7 @@
 
 extern const arch_fnct_t arch_none;
 
-void interface_list(disk_t &disk, const int verbose, const int saveheader, const int backup)
+void interface_list(disk_t &disk, const int verbose, const bool saveheader, const bool backup)
 {
     using namespace ftxui;
 
@@ -78,7 +78,7 @@ void interface_list(disk_t &disk, const int verbose, const int saveheader, const
     Render(screen, rendered);
     std::println("{}", screen.ToString());
 
-    if (backup > 0)
+    if (backup)
     {
         partition_save(disk, list_part, verbose);
     }
