@@ -1593,7 +1593,7 @@ static auto file_sync(disk_t &disk_car) -> int
 // assigns disk->geom.bytes_per_sector;
 // ensures 0 < disk->geom.heads_per_cylinder <= 255;
 // ensures 0 < disk->geom.sectors_per_head <= 63;
-void disk_t::autoset_geometry(const unsigned char *buffer, const int verbose) noexcept
+void disk_t::autoset_geometry(const std::byte *buffer, const int verbose) noexcept
 {
     /*@ assert 0 < disk->sector_size; */
     if (arch->get_geometry_from_mbr != nullptr)
@@ -1844,11 +1844,11 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
         log_debug("file_test_availability {} is a file", device);
 #endif
         disk_car.sector_size = DEFAULT_SECTOR_SIZE;
-        std::array<unsigned char, DEFAULT_SECTOR_SIZE> buffer;
+        std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
         ewf = std::start_lifetime_as<struct tdewf_file_header>(buffer.data());
         if (read(hd_h, buffer.data(), DEFAULT_SECTOR_SIZE) != DEFAULT_SECTOR_SIZE)
         {
-            buffer.fill(0);
+            buffer.fill(std::byte{0});
         }
 #ifdef __FRAMAC__
         Frama_C_make_unknown((char *)buffer, DEFAULT_SECTOR_SIZE);
@@ -1954,7 +1954,7 @@ void disk_t::update_geometry()
         if (std::cmp_equal(pread(*this, buffer, 0), sector_size))
         {
             log_trace("autoset_geometry");
-            autoset_geometry(reinterpret_cast<unsigned char *>(buffer.data()), 1);
+            autoset_geometry(buffer.data(), 1);
         }
     }
 #ifdef DJGPP

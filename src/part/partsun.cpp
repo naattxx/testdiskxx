@@ -60,7 +60,7 @@ static auto check_part_sun(disk_t &disk_car, const int verbose,
   @ assigns geometry->sectors_per_head, geometry->heads_per_cylinder,
   geometry->cylinders;
   @*/
-static auto get_geometry_from_sunmbr(const unsigned char *buffer,
+static auto get_geometry_from_sunmbr(const std::byte *buffer,
                                      const int verbose) -> CHSgeometry_t;
 
 /*@
@@ -182,7 +182,7 @@ static auto get_part_type_sun(const partition_t &partition) -> unsigned int
   return partition.part_type_sun;
 }
 
-static auto get_geometry_from_sunmbr(const unsigned char *buffer,
+static auto get_geometry_from_sunmbr(const std::byte *buffer,
                                      const int verbose) -> CHSgeometry_t
 {
   CHSgeometry_t geometry{};

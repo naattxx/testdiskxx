@@ -93,7 +93,7 @@ static auto check_part_none(disk_t &disk_car, const int verbose,
   @ assigns geometry->sectors_per_head, geometry->heads_per_cylinder,
   geometry->bytes_per_sector;
   @*/
-static auto get_geometry_from_nonembr(const unsigned char *buffer,
+static auto get_geometry_from_nonembr(const std::byte *buffer,
                                       const int verbose) -> CHSgeometry_t;
 
 /*@
@@ -243,7 +243,7 @@ static auto get_part_type_none(const partition_t &partition) -> unsigned int
   return partition.upart_type;
 }
 
-static auto get_geometry_from_nonembr(const unsigned char *buffer,
+static auto get_geometry_from_nonembr(const std::byte *buffer,
                                       const int verbose) -> CHSgeometry_t
 {
     CHSgeometry_t geometry{};

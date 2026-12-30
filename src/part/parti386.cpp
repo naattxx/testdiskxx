@@ -120,7 +120,7 @@ static void log_dos_entry(const struct partition_dos *);
 /*@
   @ requires \valid_read(buffer + (0 .. 0x200-1));
   @*/
-static auto get_geometry_from_i386mbr(const unsigned char *buffer,
+static auto get_geometry_from_i386mbr(const std::byte *buffer,
                                       const int verbose) -> CHSgeometry_t;
 
 /*@
@@ -485,7 +485,7 @@ static void set_start_sect(struct partition_dos *p, unsigned int start_sect)
   store4_little_endian(p->start4, start_sect);
 }
 
-static auto get_geometry_from_i386mbr(const unsigned char *buffer,
+static auto get_geometry_from_i386mbr(const std::byte *buffer,
                                       const int verbose) -> CHSgeometry_t
 {
   CHSgeometry_t geometry{};

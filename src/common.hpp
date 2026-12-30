@@ -773,7 +773,7 @@ struct arch_fnct_t
     list_part_t (*read_part)(disk_t &disk, const int verbose, const bool saveheader);
     int (*write_part)(disk_t &disk, const list_part_t &list_part, const bool ro, const int verbose);
     void (*init_part_order)(const disk_t &disk, list_part_t &list_part);
-    CHSgeometry_t (*get_geometry_from_mbr)(const unsigned char *buffer, const int verbose);
+    CHSgeometry_t (*get_geometry_from_mbr)(const std::byte *buffer, const int verbose);
     int (*check_part)(disk_t &disk, const int verbose, partition_t &partition, const bool saveheader);
     int (*write_MBR_code)(disk_t &disk);
     void (*set_prev_status)(const disk_t &disk, partition_t &partition);
@@ -806,7 +806,7 @@ struct disk_t
     std::string fw_rev;
     void update_fields() noexcept;
     void update_geometry();
-    void autoset_geometry(const unsigned char *buffer, const int verbose) noexcept;
+    void autoset_geometry(const std::byte *buffer, const int verbose) noexcept;
     void set_cylinders_from_size_up() noexcept;
     auto set_sector_size(const unsigned int sector_size) noexcept -> int;
     void autodetect_arch(const arch_fnct_t *arch) noexcept;
