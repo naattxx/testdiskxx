@@ -231,6 +231,8 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
 
           dir_list.clear();
           dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
+          menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
+                        std::ranges::to<std::vector<std::string>>();
 
           return true;
         }
