@@ -123,7 +123,7 @@ auto recover_JFS(const disk_t &disk_car, const struct jfs_superblock *sb,
     log_info("recover_JFS: s_fsckpxd.len:%d\n", (int)to_little_endian(sb->s_fsckpxd.len));
     log_info("recover_JFS: s_logpxd.len:%d\n", (int)to_little_endian(sb->s_logpxd.len));
     log_info("recover_JFS: part_size {}\n",
-             (long unsigned)(partition.part_size / disk_car.sector_size));
+             (long unsigned)(partition.part_size / disk_car.geom.sector_size));
   }
   return 0;
 }

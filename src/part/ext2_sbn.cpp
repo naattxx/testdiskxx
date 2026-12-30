@@ -115,8 +115,8 @@ auto search_superblock(disk_t &disk_car, partition_t &partition,
       wmove(stdscr, 9, 0);
       wclrtoeol(stdscr);
       wprintw(stdscr, "Search ext2/ext3/ext4 superblock %10lu/%lu %lu%%",
-              (long unsigned)(hd_offset / disk_car.sector_size),
-              (long unsigned)(partition.part_size / disk_car.sector_size),
+              (long unsigned)(hd_offset / disk_car.geom.sector_size),
+              (long unsigned)(partition.part_size / disk_car.geom.sector_size),
               percent);
       wrefresh(stdscr);
       ind_stop |= check_enter_key_or_s(stdscr);

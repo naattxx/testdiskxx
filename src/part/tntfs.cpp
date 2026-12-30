@@ -67,7 +67,7 @@ auto ntfs_boot_sectors::scan(disk_t &disk, const partition_t &partition,
   }
   if (disk.pread(disk, boot_sectors.backup.bootsector,
                  partition.part_offset + partition.part_size -
-                     disk.sector_size) != NTFS_BOOT_SECTOR_SIZE)
+                     disk.geom.sector_size) != NTFS_BOOT_SECTOR_SIZE)
   {
     boot_sectors.backup.bootsector_status =
         ntfs_boot_sectors::status::CANNOT_READ;

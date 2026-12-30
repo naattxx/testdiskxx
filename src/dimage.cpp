@@ -66,13 +66,13 @@ static void disk_image_backward(int disk_dst, disk_t &disk,
                                 uint64_t dst_offset)
 {
   uint64_t src_offset;
-  std::vector<std::byte> buffer(disk.sector_size);
-  for (src_offset = src_offset_end - disk.sector_size;
+  std::vector<std::byte> buffer(disk.geom.sector_size);
+  for (src_offset = src_offset_end - disk.geom.sector_size;
        src_offset > src_offset_start;
-       src_offset -= disk.sector_size, dst_offset -= disk.sector_size)
+       src_offset -= disk.geom.sector_size, dst_offset -= disk.geom.sector_size)
   {
     const ssize_t pread_res = disk.pread(disk, buffer, src_offset);
-    if (std::cmp_not_equal(pread_res, disk.sector_size))
+    if (std::cmp_not_equal(pread_res, disk.geom.sector_size))
     {
       return;
     }
@@ -113,8 +113,8 @@ auto disk_image(disk_t &disk, const partition_t &partition,
 #ifdef HAVE_PWRITE
   bool use_pwrite = true;
 #endif
-  assert(disk.sector_size > 0);
-  assert(disk.sector_size <= READ_SIZE);
+  assert(disk.geom.sector_size > 0);
+  assert(disk.geom.sector_size <= READ_SIZE);
   if ((disk_dst = open(image_dd.string().c_str(),
                        O_CREAT | O_LARGEFILE | O_RDWR | O_BINARY, 0644)) < 0)
   {
@@ -166,7 +166,7 @@ auto disk_image(disk_t &disk, const partition_t &partition,
     {
       update = true;
       nbr_read_error++;
-      readsize = disk.sector_size;
+      readsize = disk.geom.sector_size;
       src_offset += SKIP_SIZE;
       dst_offset += SKIP_SIZE;
     }

@@ -29,7 +29,7 @@ auto change_geometry(const Component &root, disk_t &disk) -> int
 
   for (auto [index, sector_size] : std::views::enumerate(sectorSizes))
   {
-    if (sector_size == disk.sector_size)
+    if (sector_size == disk.geom.sector_size)
       selectedSectorSize = index;
   }
 
@@ -214,7 +214,7 @@ auto change_geometry(const Component &root, disk_t &disk) -> int
     disk.geom.sectors_per_head = std::stoi(sectors);
     geo_modified               = true;
   }
-  if (sectorSizes[selectedSectorSize] != disk.sector_size)
+  if (sectorSizes[selectedSectorSize] != disk.geom.sector_size)
   {
     if (disk.set_sector_size(sectorSizes[selectedSectorSize]))
     {
@@ -230,17 +230,17 @@ auto change_geometry(const Component &root, disk_t &disk) -> int
   {
     disk.disk_size = static_cast<uint64_t>(disk.geom.cylinders) *
                      disk.geom.heads_per_cylinder * disk.geom.sectors_per_head *
-                     disk.sector_size;
+                     disk.geom.sector_size;
 #ifdef __APPLE__
     // On MacOSX if HD contains some bad sectors, the disk size may not be
     // correctly detected
     disk.disk_real_size = disk.disk_size;
 #endif
     log_info("New geometry:");
-    log_info("{} sector_size={}", disk.description(disk), disk.sector_size);
+    log_info("{} sector_size={}", disk.description(disk), disk.geom.sector_size);
     disk.autoset_unit();
 
-    if (sectorSizes[selectedSectorSize] != disk.sector_size)
+    if (sectorSizes[selectedSectorSize] != disk.geom.sector_size)
       return 1;
   }
 

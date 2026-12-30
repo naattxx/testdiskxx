@@ -66,15 +66,15 @@ static auto exfat_get_next_cluster(disk_t &disk_car,
                                    const uint64_t offset,
                                    const unsigned int cluster) -> unsigned int
 {
-  std::vector<std::byte> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   unsigned int next_cluster;
   const auto *p32         = reinterpret_cast<const uint32_t *>(buffer.data());
-  const uint64_t offset_s = cluster / (disk_car.sector_size / 4);
-  const uint64_t offset_o = cluster % (disk_car.sector_size / 4);
+  const uint64_t offset_s = cluster / (disk_car.geom.sector_size / 4);
+  const uint64_t offset_o = cluster % (disk_car.geom.sector_size / 4);
   if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                         partition.part_offset + offset +
-                                            offset_s * disk_car.sector_size),
-                         disk_car.sector_size))
+                                            offset_s * disk_car.geom.sector_size),
+                         disk_car.geom.sector_size))
   {
     log_error("exfat_get_next_cluster read error");
     return 0;

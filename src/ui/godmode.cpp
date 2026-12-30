@@ -79,8 +79,8 @@ static constexpr auto get_location_boundary(const disk_t &disk) -> unsigned int
     return 4096;
   if (disk.arch == &arch_sun)
     return disk.geom.heads_per_cylinder * disk.geom.sectors_per_head *
-           disk.sector_size;
-  return disk.sector_size;
+           disk.geom.sector_size;
+  return disk.geom.sector_size;
 }
 
 static auto align_structure_aux(const uint64_t offset, const disk_t &disk)
@@ -90,14 +90,14 @@ static auto align_structure_aux(const uint64_t offset, const disk_t &disk)
   if (offset % (1024 * 1024) == 0)
     return 1024 * 1024;
   tmp = disk.geom.heads_per_cylinder * disk.geom.sectors_per_head *
-        disk.sector_size;
+        disk.geom.sector_size;
   if (offset % tmp == 0 ||
-      offset % tmp == (uint64_t)disk.geom.sectors_per_head * disk.sector_size)
+      offset % tmp == (uint64_t)disk.geom.sectors_per_head * disk.geom.sector_size)
     return tmp;
-  tmp = disk.geom.sectors_per_head * disk.sector_size;
+  tmp = disk.geom.sectors_per_head * disk.geom.sector_size;
   if (offset % tmp == 0)
     return tmp;
-  return disk.sector_size;
+  return disk.geom.sector_size;
 }
 
 static void align_structure_i386(list_part_t &list_part, const disk_t &disk,
@@ -108,7 +108,7 @@ static void align_structure_i386(list_part_t &list_part, const disk_t &disk,
     uint64_t partition_end;
     unsigned int location_boundary;
     if (align == 0)
-      location_boundary = disk.sector_size;
+      location_boundary = disk.geom.sector_size;
     else
       location_boundary = align_structure_aux(part->part_offset, disk);
     partition_end =
@@ -123,7 +123,7 @@ static void align_structure_i386(list_part_t &list_part, const disk_t &disk,
     {
       /* Do not align the partition if it overlaps the next one because of
        * that */
-      location_boundary = disk.sector_size;
+      location_boundary = disk.geom.sector_size;
       partition_end =
           (part->part_offset + part->part_size - 1 + location_boundary - 1) /
               location_boundary * location_boundary -
@@ -414,57 +414,57 @@ static void search_add_hints(const disk_t &disk, uint64_t *try_offset,
   if (disk.arch == &arch_i386)
   {
     /* sometimes users choose Intel instead of GPT */
-    hint_insert(try_offset, 2 * disk.sector_size + 16384, try_offset_nbr);
+    hint_insert(try_offset, 2 * disk.geom.sector_size + 16384, try_offset_nbr);
     /* sometimes users don't choose Vista by mistake */
     hint_insert(try_offset, 2048 * 512, try_offset_nbr);
     /* try to deal with incorrect geometry */
     /* 0/1/1 */
-    hint_insert(try_offset, 32 * disk.sector_size, try_offset_nbr);
-    hint_insert(try_offset, 63 * disk.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 32 * disk.geom.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 63 * disk.geom.sector_size, try_offset_nbr);
     /* 1/[01]/1 CHS x  16 63 */
-    hint_insert(try_offset, 16 * 63 * disk.sector_size, try_offset_nbr);
-    hint_insert(try_offset, 17 * 63 * disk.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 16 * 63 * disk.geom.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 17 * 63 * disk.geom.sector_size, try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)16 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)16 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)17 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)17 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     /* 1/[01]/1 CHS x 240 63 */
-    hint_insert(try_offset, 240 * 63 * disk.sector_size, try_offset_nbr);
-    hint_insert(try_offset, 241 * 63 * disk.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 240 * 63 * disk.geom.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 241 * 63 * disk.geom.sector_size, try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)240 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)240 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)241 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)241 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     /* 1/[01]/1 CHS x 255 63 */
-    hint_insert(try_offset, 255 * 63 * disk.sector_size, try_offset_nbr);
-    hint_insert(try_offset, 256 * 63 * disk.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 255 * 63 * disk.geom.sector_size, try_offset_nbr);
+    hint_insert(try_offset, 256 * 63 * disk.geom.sector_size, try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)255 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)255 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     hint_insert(try_offset,
-                (uint64_t)256 * disk.geom.sectors_per_head * disk.sector_size,
+                (uint64_t)256 * disk.geom.sectors_per_head * disk.geom.sector_size,
                 try_offset_nbr);
     /* Hints for NTFS backup */
     if (disk.geom.cylinders > 1)
     {
       CHS_t start(disk.geom.cylinders - 1, disk.geom.heads_per_cylinder - 1,
                   disk.geom.sectors_per_head);
-      hint_insert(try_offset, start.to_offset(disk.geom,disk.sector_size), try_offset_nbr);
+      hint_insert(try_offset, start.to_offset(disk.geom), try_offset_nbr);
       if (disk.geom.cylinders > 2)
       {
         start.cylinder--;
-        hint_insert(try_offset, start.to_offset(disk.geom,disk.sector_size),
+        hint_insert(try_offset, start.to_offset(disk.geom),
                     try_offset_nbr);
       }
     }
     hint_insert(try_offset,
-                (disk.disk_size - disk.sector_size) / (2048 * 512) *
+                (disk.disk_size - disk.geom.sector_size) / (2048 * 512) *
                         (2048 * 512) -
-                    disk.sector_size,
+                    disk.geom.sector_size,
                 try_offset_nbr);
   }
   else if (disk.arch == &arch_gpt)
@@ -472,17 +472,17 @@ static void search_add_hints(const disk_t &disk, uint64_t *try_offset,
     /* Hint for NTFS backup */
     constexpr unsigned int gpt_entries_size = 128 * sizeof(struct gpt_ent);
     const uint64_t hdr_lba_end          = to_little_endian(
-        (disk.disk_size - 1 - gpt_entries_size) / disk.sector_size - 1
+        (disk.disk_size - 1 - gpt_entries_size) / disk.geom.sector_size - 1
     );
     const uint64_t ntfs_backup_offset =
-        (hdr_lba_end - 1) * disk.sector_size / (2048 * 512) * (2048 * 512) -
-        disk.sector_size;
+        (hdr_lba_end - 1) * disk.geom.sector_size / (2048 * 512) * (2048 * 512) -
+        disk.geom.sector_size;
     hint_insert(try_offset, ntfs_backup_offset, try_offset_nbr);
   }
   else if (disk.arch == &arch_mac)
   {
     /* sometime users choose Mac instead of GPT for i386 Mac */
-    hint_insert(try_offset, 2 * disk.sector_size + 16384, try_offset_nbr);
+    hint_insert(try_offset, 2 * disk.geom.sector_size + 16384, try_offset_nbr);
   }
 }
 
@@ -517,14 +517,14 @@ static void search_add_hints(const disk_t &disk, uint64_t *try_offset,
 static auto get_min_location(const disk_t &disk) -> uint64_t
 {
   if (disk.arch == &arch_gpt)
-    return 2 * disk.sector_size + 16384;
+    return 2 * disk.geom.sector_size + 16384;
   if (disk.arch == &arch_i386 || disk.arch == &arch_humax)
-    return disk.sector_size;
+    return disk.geom.sector_size;
   if (disk.arch == &arch_mac)
     return 4096;
   if (disk.arch == &arch_sun)
     return (uint64_t)disk.geom.heads_per_cylinder * disk.geom.sectors_per_head *
-           disk.sector_size;
+           disk.geom.sector_size;
   if (disk.arch == &arch_xbox)
     return 0x800;
   /* arch_none */
@@ -544,7 +544,7 @@ static void search_NTFS_from_backup(disk_t &disk_car, list_part_t &list_part,
     {
       for (unsigned i = 32; i > 0; i--)
       {
-        const uint64_t tmp = static_cast<uint64_t>(i) * disk_car.sector_size;
+        const uint64_t tmp = static_cast<uint64_t>(i) * disk_car.geom.sector_size;
         if (part.part_offset > tmp)
         {
           partition.reset(disk_car.arch);
@@ -609,12 +609,12 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
   const uint64_t search_location_max =
       std::max((disk_car.disk_size /
                     ((uint64_t)disk_car.geom.heads_per_cylinder *
-                     disk_car.geom.sectors_per_head * disk_car.sector_size) +
+                     disk_car.geom.sectors_per_head * disk_car.geom.sector_size) +
                 1) *
                    ((uint64_t)disk_car.geom.heads_per_cylinder *
-                    disk_car.geom.sectors_per_head * disk_car.sector_size),
+                    disk_car.geom.sectors_per_head * disk_car.geom.sector_size),
                disk_car.disk_real_size);
-  assert(disk_car.sector_size > 0);
+  assert(disk_car.geom.sector_size > 0);
   {
     /* Will search for partition at current known partition location */
     for (const auto &part : list_part_org)
@@ -640,7 +640,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
   indstop_t ind_stop = indstop_t::CONTINUE;
   while (ind_stop != indstop_t::QUIT && search_location < search_location_max)
   {
-    CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+    CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
                                      search_location);
 #ifdef HAVE_NCURSES
     int ask = 0;
@@ -662,9 +662,9 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
       wmove(stdscr, ANALYSE_Y, ANALYSE_X);
       wclrtoeol(stdscr);
       wprintw(stdscr, "Analyse sector %11llu/%llu: %02u%%",
-              (long long unsigned)(search_location / disk_car.sector_size),
+              (long long unsigned)(search_location / disk_car.geom.sector_size),
               (long long unsigned)((disk_car.disk_size - 1) /
-                                   disk_car.sector_size),
+                                   disk_car.geom.sector_size),
               (unsigned int)(search_location * 100 / disk_car.disk_size));
       wrefresh(stdscr);
       ask = 1;
@@ -796,12 +796,12 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
           if ((disk_car.arch == &arch_i386 &&
                ((start.sector == 13 && (start.head <= 2 || fast_mode > 1)) ||
                 search_location % (2048 * 512) ==
-                    (13 - 1) * disk_car.sector_size)) ||
+                    (13 - 1) * disk_car.geom.sector_size)) ||
               (disk_car.arch == &arch_gpt &&
                (search_location % (2048 * 512) == (13 - 1) * 512)) ||
               (disk_car.arch != &arch_i386 &&
                (search_location % location_boundary ==
-                (13 - 1) * disk_car.sector_size)))
+                (13 - 1) * disk_car.geom.sector_size)))
             res = search_exFAT_backup(std::as_writable_bytes(
                 std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>()
             ), disk_car, partition);
@@ -867,7 +867,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             if (search_location >= hd_offset)
             {
               CHS_t start_ext2 =
-                  CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
                                      search_location - hd_offset);
               if (((disk_car.arch == &arch_i386 && start_ext2.sector == 1 &&
                     (start_ext2.head <= 2 || fast_mode > 1)) ||
@@ -1000,7 +1000,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
           wprintw(stdscr, "Read error at %lu/%u/%u (lba=%lu)\n", start.cylinder,
                   start.head, start.sector,
                   (unsigned long)(partition.part_offset /
-                                  disk_car.sector_size));
+                                  disk_car.geom.sector_size));
 #endif
           /* Stop reading after the end of the disk */
           if (search_location >= disk_car.disk_real_size)
@@ -1057,7 +1057,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                     partition.part_offset + partition.part_size - 1 + 1;
                 const uint64_t head_size =
                     (uint64_t)disk_car.geom.sectors_per_head *
-                    disk_car.sector_size;
+                    disk_car.geom.sector_size;
                 hint_insert(try_offset, next_part_offset, &try_offset_nbr);
                 hint_insert(try_offset, next_part_offset + head_size,
                             &try_offset_nbr);
@@ -1076,11 +1076,11 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
               }
               if ((fast_mode == 0) &&
                   (partition.part_offset + partition.part_size -
-                       disk_car.sector_size >
+                       disk_car.geom.sector_size >
                    search_location))
               {
                 search_location = partition.part_offset + partition.part_size -
-                                  disk_car.sector_size;
+                                  disk_car.geom.sector_size;
                 test_nbr        = 0;
                 sector_inc      = 1;
               }
@@ -1096,10 +1096,10 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
                 log_warning(
                     "This partition ends after the disk limits. (start={}, "
                     "size={}, end={}, disk end={})",
-                    partition.part_offset / disk_car.sector_size,
-                    partition.part_size / disk_car.sector_size,
-                    pos_fin / disk_car.sector_size,
-                    disk_car.disk_size / disk_car.sector_size
+                    partition.part_offset / disk_car.geom.sector_size,
+                    partition.part_size / disk_car.geom.sector_size,
+                    pos_fin / disk_car.geom.sector_size,
+                    disk_car.disk_size / disk_car.geom.sector_size
                 );
               else
                 log_warning("This partition ends after the disk limits.");
@@ -1136,14 +1136,14 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
         ind_stop = indstop_t::QUIT;
     }
     else
-    { /* Optimized "search_location+=disk_car.sector_size;" */
+    { /* Optimized "search_location+=disk_car.geom.sector_size;" */
       uint64_t min = search_location_update(search_location);
       if (try_offset_nbr > 0 && min > try_offset[0])
         min = try_offset[0];
       if (try_offset_raid_nbr > 0 && min > try_offset_raid[0])
         min = try_offset_raid[0];
       if (min == (uint64_t)-1u || min <= search_location)
-        search_location += disk_car.sector_size;
+        search_location += disk_car.geom.sector_size;
       else
         search_location = min;
     }
@@ -1343,11 +1343,11 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
     if (deb != list_part.begin())
     {
       uint64_t tmp;
-      part_extended_offset = (*deb)->part_offset - disk.sector_size;
+      part_extended_offset = (*deb)->part_offset - disk.geom.sector_size;
       if ((*deb)->part_offset % (1024 * 1024) == 0)
         tmp = 1024 * 1024;
       else
-        tmp = (uint64_t)disk.geom.sectors_per_head * disk.sector_size;
+        tmp = (uint64_t)disk.geom.sectors_per_head * disk.geom.sector_size;
       part_extended_offset = std::min(tmp, part_extended_offset);
     }
     else
@@ -1364,7 +1364,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       else
       {
         CHS_t start(offset2cylinder(disk, part_extended_offset - 1) + 1, 0, 1);
-        tmp = start.to_offset(disk.geom, disk.sector_size);
+        tmp = start.to_offset(disk.geom);
       }
       if (tmp < (*deb)->part_offset &&
           (deb == list_part.begin() ||
@@ -1374,19 +1374,19 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
     if (std::next(*fin) == list_part.end())
     {
       part_extended_end =
-          (*fin)->part_offset + (*fin)->part_size - disk.sector_size;
+          (*fin)->part_offset + (*fin)->part_size - disk.geom.sector_size;
       /* In some weird cases, a partition may end after the end of the disk */
       part_extended_end =
-          std::max(part_extended_end, disk.disk_size - disk.sector_size);
+          std::max(part_extended_end, disk.disk_size - disk.geom.sector_size);
     }
     else
-      part_extended_end = std::next(*fin)->part_offset - disk.sector_size;
+      part_extended_end = std::next(*fin)->part_offset - disk.geom.sector_size;
     /* round down part_extended_end */
     if (part_extended_offset % (1024 * 1024) == 0)
     {
       const uint64_t tmp =
-          part_extended_end / (1024 * 1024) * (1024 * 1024) - disk.sector_size;
-      if ((*fin)->part_offset + (*fin)->part_size - disk.sector_size <= tmp)
+          part_extended_end / (1024 * 1024) * (1024 * 1024) - disk.geom.sector_size;
+      if ((*fin)->part_offset + (*fin)->part_size - disk.geom.sector_size <= tmp)
         part_extended_end = tmp;
     }
     else
@@ -1394,8 +1394,8 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       uint64_t tmp;
       CHS_t end(offset2cylinder(disk, part_extended_end) - 1,
                 disk.geom.heads_per_cylinder - 1, disk.geom.sectors_per_head);
-      tmp = end.to_offset(disk.geom, disk.sector_size);
-      if ((*fin)->part_offset + (*fin)->part_size - disk.sector_size <= tmp)
+      tmp = end.to_offset(disk.geom);
+      if ((*fin)->part_offset + (*fin)->part_size - disk.geom.sector_size <= tmp)
         part_extended_end = tmp;
     }
   }
@@ -1406,7 +1406,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
     {
       log_info("add_ext_part_i386: min\n");
     }
-    part_extended_offset = (*deb)->part_offset - disk.sector_size;
+    part_extended_offset = (*deb)->part_offset - disk.geom.sector_size;
     /* round down part_extended_offset */
     if ((*deb)->part_offset % (1024 * 1024) == 0)
     {
@@ -1421,7 +1421,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       else
         start.head = 0;
       start.sector = 1;
-      tmp          = start.to_offset(disk.geom,disk.sector_size);
+      tmp          = start.to_offset(disk.geom);
     }
     if (tmp > 0 && tmp < (*deb)->part_offset &&
         (deb == list_part.begin() ||
@@ -1429,20 +1429,20 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
       part_extended_offset = tmp;
 
     part_extended_end =
-        (*fin)->part_offset + (*fin)->part_size - disk.sector_size;
+        (*fin)->part_offset + (*fin)->part_size - disk.geom.sector_size;
     /* round up part_extended_end */
     if (part_extended_offset % (1024 * 1024) == 0)
     {
       tmp = (part_extended_end + 1024 * 1024 - 1) / (1024 * 1024) *
                 (1024 * 1024) -
-            disk.sector_size;
+            disk.geom.sector_size;
     }
     else
     {
-      CHS_t end = CHS_t::from_offset(disk.geom, disk.sector_size, part_extended_end);
+      CHS_t end = CHS_t::from_offset(disk.geom, disk.geom.sector_size, part_extended_end);
       end.head   = disk.geom.heads_per_cylinder - 1;
       end.sector = disk.geom.sectors_per_head;
-      tmp        = end.to_offset(disk.geom,disk.sector_size);
+      tmp        = end.to_offset(disk.geom);
     }
     if (tmp < disk.disk_size)
       part_extended_end = tmp;
@@ -1455,7 +1455,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
   new_partition.status      = STATUS_EXT;
   new_partition.part_offset = part_extended_offset;
   new_partition.part_size =
-      part_extended_end - new_partition.part_offset + disk.sector_size;
+      part_extended_end - new_partition.part_offset + disk.geom.sector_size;
   std::ignore = insert_new_partition(list_part, new_partition, false);
   return list_part;
 }

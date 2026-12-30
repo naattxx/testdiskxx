@@ -157,7 +157,7 @@ static auto cache_pread_aux(disk_t &disk_car, const std::span<std::byte> &buffer
         }
         /* Read failure */
         data->last_io_error_nbr++;
-        if (count_new <= disk_car.sector_size || disk_car.sector_size <= 0 || data->last_io_error_nbr > 1)
+        if (count_new <= disk_car.geom.sector_size || disk_car.geom.sector_size <= 0 || data->last_io_error_nbr > 1)
         {
             memcpy(buffer.data(), cache->buffer, buffer.size());
             return cache->cache_status;
@@ -168,9 +168,9 @@ static auto cache_pread_aux(disk_t &disk_car, const std::span<std::byte> &buffer
         {
             unsigned int off;
             memset(buffer.data(), 0, buffer.size());
-            for (off = 0; off < buffer.size(); off += disk_car.sector_size)
+            for (off = 0; off < buffer.size(); off += disk_car.geom.sector_size)
             {
-                if (cache_pread_aux(disk_car, buffer.subspan(off).first(disk_car.sector_size),
+                if (cache_pread_aux(disk_car, buffer.subspan(off).first(disk_car.geom.sector_size),
                                     offset + off, 0) <= 0)
                 {
                     return off;

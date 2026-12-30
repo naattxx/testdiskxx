@@ -136,7 +136,7 @@ auto exfat_boot_sectors::get_options() const noexcept -> options
 auto exfat_boot_sectors::scan(disk_t &disk, const partition_t &partition)
     -> exfat_boot_sectors
 {
-  const int bootsector_size = 12 * disk.sector_size;
+  const int bootsector_size = 12 * disk.geom.sector_size;
   exfat_boot_sectors boot_sectors;
   log_info("\nexFAT_boot_sector\n");
   log_partition(disk, partition);

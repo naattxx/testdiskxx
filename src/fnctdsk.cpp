@@ -36,17 +36,17 @@
 
 auto offset2sector(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 {
-    return ((offset / disk_car.sector_size) % disk_car.geom.sectors_per_head) + 1;
+    return ((offset / disk_car.geom.sector_size) % disk_car.geom.sectors_per_head) + 1;
 }
 
 auto offset2head(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 {
-    return ((offset / disk_car.sector_size) / disk_car.geom.sectors_per_head) % disk_car.geom.heads_per_cylinder;
+    return ((offset / disk_car.geom.sector_size) / disk_car.geom.sectors_per_head) % disk_car.geom.heads_per_cylinder;
 }
 
 auto offset2cylinder(const disk_t &disk_car, const uint64_t offset) -> unsigned int
 {
-    return ((offset / disk_car.sector_size) / disk_car.geom.sectors_per_head) / disk_car.geom.heads_per_cylinder;
+    return ((offset / disk_car.geom.sector_size) / disk_car.geom.sectors_per_head) / disk_car.geom.heads_per_cylinder;
 }
 
 /*@
@@ -325,9 +325,9 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
     for (const partition_t &element : list_part)
     {
         /*@ assert \valid_read(element); */
-        CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.sector_size, element.part_offset);
+        CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size, element.part_offset);
         CHS_t end =
-            CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+            CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
                                element.part_offset + element.part_size - 1);
         if (start.sector == 1 && start.head <= 1)
         {
@@ -348,10 +348,10 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
             for (const partition_t &element : list_part)
             {
               CHS_t start =
-                  CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
                                      element.part_offset);
               CHS_t end =
-                  CHS_t::from_offset(disk_car.geom, disk_car.sector_size,
+                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
                                      element.part_offset + element.part_size -
                                          1);
               if (start.sector == 1 && start.head <= 1 &&
@@ -415,7 +415,7 @@ void log_disk_list(list_disk_t &list_disk)
     for (disk_t& disk : list_disk)
     {
         std::string disk_description(disk.description(disk));
-        disk_description.append(", sector size=").append(std::to_string(disk.sector_size));
+        disk_description.append(", sector size=").append(std::to_string(disk.geom.sector_size));
         if (!disk.model.empty())
             disk_description.append(" - ").append(disk.model);
         if (!disk.serial_no.empty())

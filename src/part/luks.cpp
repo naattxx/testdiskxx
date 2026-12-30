@@ -89,7 +89,7 @@ auto recover_LUKS(const disk_t &disk_car, const struct luks_phdr *sb,
   partition.part_type_sun  = PSUN_LINUX;
   partition.part_type_gpt  = GPT_ENT_TYPE_LINUX_DATA;
   partition.part_size =
-      static_cast<uint64_t>(to_big_endian(sb->payloadOffset)) * disk_car.sector_size;
+      static_cast<uint64_t>(to_big_endian(sb->payloadOffset)) * disk_car.geom.sector_size;
   partition.blocksize    = 0;
   partition.sborg_offset = 0;
   partition.sb_offset    = 0;

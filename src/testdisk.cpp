@@ -82,7 +82,7 @@ static auto display_disk_list(list_disk_t list_disk,
     {
         const unsigned int hpa_dco = disk.is_hpa_or_dco();
         std::println("{}", disk.description(disk));
-        std::println("Sector size: {}", disk.sector_size);
+        std::println("Sector size: {}", disk.geom.sector_size);
         if (!disk.model.empty())
             std::print("Model: {}", disk.model);
         if (!disk.serial_no.empty())
@@ -92,8 +92,8 @@ static auto display_disk_list(list_disk_t list_disk,
         std::println();
         if (hpa_dco != 0)
         {
-            if (disk.sector_size != 0)
-                std::println("size       {} sectors", disk.disk_real_size / disk.sector_size);
+            if (disk.geom.sector_size != 0)
+                std::println("size       {} sectors", disk.disk_real_size / disk.geom.sector_size);
             if (disk.user_max != 0)
                 std::println("user_max   {} sectors", disk.user_max);
             if (disk.native_max != 0)

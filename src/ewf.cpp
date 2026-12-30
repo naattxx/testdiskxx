@@ -250,21 +250,20 @@ auto fewf_init(const char *device, const TESTDISK_O mode) -> std::optional<disk_
 	  &bytes_per_sector,
 	  nullptr ) != 1 )
     {
-      disk.sector_size=DEFAULT_SECTOR_SIZE;
+      disk.geom.sector_size=DEFAULT_SECTOR_SIZE;
     }
     else
     {
-      disk.sector_size=bytes_per_sector;
+      disk.geom.sector_size=bytes_per_sector;
     }
   }
-//  printf("libewf_get_bytes_per_sector %u\n",disk.sector_size);
-  if(disk.sector_size==0)
-    disk.sector_size=DEFAULT_SECTOR_SIZE;
+//  printf("libewf_get_bytes_per_sector %u\n",disk.geom.sector_size);
   /* Set geometry */
   disk.geom.cylinders=0;
   disk.geom.heads_per_cylinder=1;
   disk.geom.sectors_per_head=1;
-  disk.geom.bytes_per_sector=disk.sector_size;
+  if(disk.geom.sector_size==0)
+    disk.geom.sector_size=DEFAULT_SECTOR_SIZE;
   {
     size64_t media_size = 0;
     if( libewf_handle_get_media_size(
@@ -388,24 +387,23 @@ std::optional<disk_t> fewf_init(const char *device, const TESTDISK_O mode)
     uint32_t bytes_per_sector = 0;
     if( libewf_get_bytes_per_sector(data->handle, &bytes_per_sector)<0)
     {
-      disk.sector_size=DEFAULT_SECTOR_SIZE;
+      disk.geom.sector_size=DEFAULT_SECTOR_SIZE;
     }
     else
     {
-      disk.sector_size=bytes_per_sector;
+      disk.geom.sector_size=bytes_per_sector;
     }
   }
 #else
-  disk.sector_size=libewf_get_bytes_per_sector(data->handle);
+  disk.geom.sector_size=libewf_get_bytes_per_sector(data->handle);
 #endif
-//  printf("libewf_get_bytes_per_sector %u\n",disk.sector_size);
-  if(disk.sector_size==0)
-    disk.sector_size=DEFAULT_SECTOR_SIZE;
+//  printf("libewf_get_bytes_per_sector %u\n",disk.geom.sector_size);
   /* Set geometry */
   disk.geom.cylinders=0;
   disk.geom.heads_per_cylinder=1;
   disk.geom.sectors_per_head=1;
-  disk.geom.bytes_per_sector=disk.sector_size;
+  if(disk.geom.sector_size==0)
+    disk.geom.sector_size=DEFAULT_SECTOR_SIZE;
 #if defined( LIBEWF_GET_MEDIA_SIZE_HAVE_TWO_ARGUMENTS )
   {
     size64_t media_size = 0;
@@ -508,7 +506,7 @@ static auto fewf_pread(disk_t &disk, std::span<std::byte> buffer,
   if(std::cmp_not_equal(taille,buffer.size()))
   {
     log_error("fewf_pread(xxx,{},buffer,{}({}/{}/{})) read err: ",
-	buffer.size()/disk.sector_size, offset/disk.sector_size,
+	buffer.size()/disk.geom.sector_size, offset/disk.geom.sector_size,
 	offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset));
     if(taille<0)
       log_error("{}", strerror(errno));
@@ -549,7 +547,7 @@ static auto fewf_pwrite(disk_t &disk, std::span<const std::byte> buffer,
   if(std::cmp_not_equal(taille,buffer.size()))
   {
     log_error("fewf_pwrite(xxx,{},buffer,{}({}/{}/{})) write err: {}",
-    	buffer.size()/disk.sector_size, (long unsigned)(offset/disk.sector_size),
+    	buffer.size()/disk.geom.sector_size, (long unsigned)(offset/disk.geom.sector_size),
     	offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset),
     	strerror(errno)
     );
@@ -562,7 +560,7 @@ static auto fewf_nopwrite(disk_t &disk, std::span<const std::byte> buffer,
                           const uint64_t offset) -> int
 {
   log_error("fewf_nopwrite(xx,{},buffer,{}({}/{}/{})) write refused",
-      buffer.size()/disk.sector_size, (long unsigned)(offset/disk.sector_size),
+      buffer.size()/disk.geom.sector_size, (long unsigned)(offset/disk.geom.sector_size),
       offset2cylinder(disk,offset), offset2head(disk,offset), offset2sector(disk,offset));
   return -1;
 }

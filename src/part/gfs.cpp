@@ -79,7 +79,7 @@ auto recover_gfs2(const disk_t &disk, const struct gfs2_sb *sb,
   if (test_gfs2(disk, sb, partition, dump_ind) != 0)
     return 1;
   set_gfs2_info(partition);
-  partition.part_size      = disk.sector_size;
+  partition.part_size      = disk.geom.sector_size;
   partition.part_type_i386 = static_cast<unsigned char>(P_LINUX);
   return 0;
 }

@@ -226,8 +226,8 @@ void add_partition_xbox_cli(const disk_t &disk_car, list_part_t &list_part,
 {
   partition_t new_partition(&arch_xbox);
   assert(current_cmd != nullptr);
-  new_partition.part_offset = disk_car.sector_size;
-  new_partition.part_size   = disk_car.disk_size - disk_car.sector_size;
+  new_partition.part_offset = disk_car.geom.sector_size;
+  new_partition.part_size   = disk_car.disk_size - disk_car.geom.sector_size;
   /*@
     @ loop invariant valid_list_part(list_part);
     @ loop invariant valid_read_string(*current_cmd);
@@ -241,11 +241,11 @@ void add_partition_xbox_cli(const disk_t &disk_car, list_part_t &list_part,
       part_offset = new_partition.part_offset;
       new_partition.part_offset =
           ask_number_cli(current_cmd,
-                         new_partition.part_offset / disk_car.sector_size,
-                         0x800 / disk_car.sector_size,
-                         (disk_car.disk_size - 1) / disk_car.sector_size,
+                         new_partition.part_offset / disk_car.geom.sector_size,
+                         0x800 / disk_car.geom.sector_size,
+                         (disk_car.disk_size - 1) / disk_car.geom.sector_size,
                          "Enter the starting sector ") *
-          static_cast<uint64_t>(disk_car.sector_size);
+          static_cast<uint64_t>(disk_car.geom.sector_size);
       new_partition.part_size =
           new_partition.part_size + part_offset - new_partition.part_offset;
     }
@@ -255,12 +255,12 @@ void add_partition_xbox_cli(const disk_t &disk_car, list_part_t &list_part,
           ask_number_cli(
               current_cmd,
               (new_partition.part_offset + new_partition.part_size - 1) /
-                  disk_car.sector_size,
-              new_partition.part_offset / disk_car.sector_size,
-              (disk_car.disk_size - 1) / disk_car.sector_size,
+                  disk_car.geom.sector_size,
+              new_partition.part_offset / disk_car.geom.sector_size,
+              (disk_car.disk_size - 1) / disk_car.geom.sector_size,
               "Enter the ending sector "
-          ) * static_cast<uint64_t>(disk_car.sector_size) +
-          disk_car.sector_size - new_partition.part_offset;
+          ) * static_cast<uint64_t>(disk_car.geom.sector_size) +
+          disk_car.geom.sector_size - new_partition.part_offset;
     }
     else if (check_command(current_cmd, "T,", 2) == 0)
     {

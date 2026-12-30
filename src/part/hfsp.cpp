@@ -91,7 +91,7 @@ auto recover_HFSP(disk_t &disk_car, const struct hfsp_vh *vh,
   partition.sb_size      = HFSP_BOOT_SECTOR_SIZE;
   if (backup > 0)
   {
-    if (partition.part_offset + 2 * disk_car.sector_size < part_size)
+    if (partition.part_offset + 2 * disk_car.geom.sector_size < part_size)
       return 1;
     /* backup is at total_blocks-2 */
     partition.sb_offset = part_size - 0x400;
@@ -122,7 +122,7 @@ auto recover_HFSP(disk_t &disk_car, const struct hfsp_vh *vh,
   if (verbose > 0)
   {
     log_info("part_size {}\n",
-             (long unsigned)(partition.part_size / disk_car.sector_size));
+             (long unsigned)(partition.part_size / disk_car.geom.sector_size));
   }
   return 0;
 }

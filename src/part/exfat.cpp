@@ -113,7 +113,7 @@ auto recover_exFAT(const disk_t &disk,
   partition.sb_size        = 12u << exfat_header->blocksize_bits;
   partition.part_type_i386 = P_EXFAT;
   partition.part_type_gpt  = GPT_ENT_TYPE_MS_BASIC_DATA;
-  partition.part_size      = to_little_endian(exfat_header->nr_sectors) * disk.sector_size;
+  partition.part_size      = to_little_endian(exfat_header->nr_sectors) * disk.geom.sector_size;
 #ifdef DEBUG_exFAT
   log_info("recover_exFAT:\n");
   log_info("start_sector={}\n",
@@ -121,7 +121,7 @@ auto recover_exFAT(const disk_t &disk,
   log_info("blocksize={}\n", (12 << exfat_header->blocksize_bits));
   log_info("part_offset={}\n", partition.part_offset);
 #endif
-  if ((to_little_endian(exfat_header->start_sector) * disk.sector_size +
+  if ((to_little_endian(exfat_header->start_sector) * disk.geom.sector_size +
            (12u << exfat_header->blocksize_bits) ==
        partition.part_offset) ||
       (disk.arch == &arch_none &&

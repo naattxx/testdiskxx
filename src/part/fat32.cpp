@@ -175,7 +175,7 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
 {
   fat32_boot_sectors boot_sectors;
 
-  boot_sectors.original.bootsector.resize(3 * disk.sector_size);
+  boot_sectors.original.bootsector.resize(3 * disk.geom.sector_size);
   if (std::cmp_not_equal(disk.pread(disk,
                                     boot_sectors.original.bootsector,
                                     partition.part_offset),
@@ -204,10 +204,10 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
     boot_sectors.original.bootsector_status = status::BAD;
   }
 
-  boot_sectors.backup.bootsector.resize(3 * disk.sector_size);
+  boot_sectors.backup.bootsector.resize(3 * disk.geom.sector_size);
   if (std::cmp_not_equal(disk.pread(disk, boot_sectors.backup.bootsector,
                                     partition.part_offset +
-                                        6 * disk.sector_size),
+                                        6 * disk.geom.sector_size),
                          boot_sectors.backup.bootsector.size()))
   {
     boot_sectors.backup.bootsector_status = status::CANNOT_READ;
@@ -244,25 +244,25 @@ auto fat32_boot_sectors::scan(disk_t &disk, partition_t &partition,
   else
   {
     if (boot_sectors.backup.bootsector_status == status::OK)
-      partition.sb_offset = 6 * disk.sector_size;
+      partition.sb_offset = 6 * disk.geom.sector_size;
 
     boot_sectors.equal_sector[0] =
         memcmp(boot_sectors.original.bootsector.data(),
                boot_sectors.backup.bootsector.data(), DEFAULT_SECTOR_SIZE) == 0;
 
     boot_sectors.equal_sector[1] =
-        (memcmp(boot_sectors.original.bootsector.data() + disk.sector_size,
-                boot_sectors.backup.bootsector.data() + disk.sector_size,
+        (memcmp(boot_sectors.original.bootsector.data() + disk.geom.sector_size,
+                boot_sectors.backup.bootsector.data() + disk.geom.sector_size,
                 0x1E8) == 0) &&
         (memcmp(
-             boot_sectors.original.bootsector.data() + disk.sector_size + 0x1F0,
-             boot_sectors.backup.bootsector.data() + disk.sector_size + 0x1F0,
+             boot_sectors.original.bootsector.data() + disk.geom.sector_size + 0x1F0,
+             boot_sectors.backup.bootsector.data() + disk.geom.sector_size + 0x1F0,
              DEFAULT_SECTOR_SIZE - 0x1F0
          ) == 0);
 
     boot_sectors.equal_sector[2] =
-        memcmp(boot_sectors.original.bootsector.data() + 2 * disk.sector_size,
-               boot_sectors.backup.bootsector.data() + 2 * disk.sector_size,
+        memcmp(boot_sectors.original.bootsector.data() + 2 * disk.geom.sector_size,
+               boot_sectors.backup.bootsector.data() + 2 * disk.geom.sector_size,
                DEFAULT_SECTOR_SIZE) == 0;
   }
 

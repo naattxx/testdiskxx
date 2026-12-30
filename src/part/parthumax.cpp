@@ -166,14 +166,14 @@ static auto read_part_humax(disk_t &disk_car, const int verbose,
   list_part_t new_list_part;
   uint32_t *p32;
   /*@ assert valid_list_part(new_list_part); */
-  if (disk_car.sector_size < DEFAULT_SECTOR_SIZE)
+  if (disk_car.geom.sector_size < DEFAULT_SECTOR_SIZE)
     return new_list_part;
-  std::vector<std::byte> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   screen_buffer_reset();
   humaxlabel = std::start_lifetime_as<struct humaxlabel>(buffer.data());
   p32        = reinterpret_cast<uint32_t *>(buffer.data());
   if (disk_car.pread(disk_car, buffer, static_cast<uint64_t>(0)) !=
-      static_cast<signed>(disk_car.sector_size))
+      static_cast<signed>(disk_car.geom.sector_size))
   {
     screen_buffer_add(msg_PART_RD_ERR);
     return new_list_part;
@@ -197,10 +197,10 @@ static auto read_part_humax(disk_t &disk_car, const int verbose,
       new_partition.order           = i + 1;
       new_partition.part_type_humax = PHUMAX_PARTITION;
       new_partition.part_offset =
-          to_big_endian(humaxlabel->partitions[i].start_sector) * disk_car.sector_size;
+          to_big_endian(humaxlabel->partitions[i].start_sector) * disk_car.geom.sector_size;
       new_partition.part_size =
           static_cast<uint64_t>(to_big_endian(humaxlabel->partitions[i].num_sectors)) *
-          disk_car.sector_size;
+          disk_car.geom.sector_size;
       new_partition.status = STATUS_PRIM;
       //       disk_car.arch->check_part(disk_car,verbose,new_partition,saveheader);
       aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk_car,
@@ -265,7 +265,7 @@ void add_partition_humax_cli(const disk_t &disk_car, list_part_t &list_part,
     {
       //change_part_type_cli(disk_car, new_partition, current_cmd);
     }
-    else if ((end.to_offset(disk_car.geom,disk_car.sector_size) > new_partition.part_offset) &&
+    else if ((end.to_offset(disk_car.geom) > new_partition.part_offset) &&
              new_partition.part_type_humax > 0)
     {
       bool insert_error = insert_new_partition(list_part, new_partition, false);

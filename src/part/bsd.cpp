@@ -44,7 +44,7 @@ static auto test_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
     return 0;
   if (verbose)
     log_info("\nBSD offset {}, nbr_part {}, CHS=({},{},{}) ",
-             (long unsigned)(partition.part_offset / disk_car.sector_size),
+             (long unsigned)(partition.part_offset / disk_car.geom.sector_size),
              (unsigned int)to_little_endian(bsd_header->d_npartitions),
              (unsigned int)to_little_endian(bsd_header->d_ncylinders),
              (unsigned int)to_little_endian(bsd_header->d_ntracks),
@@ -159,7 +159,7 @@ auto recover_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
           static_cast<uint64_t>(
               to_little_endian(bsd_header->d_partitions[i_max_p_offset].p_size) +
               to_little_endian(bsd_header->d_partitions[i_max_p_offset].p_offset) - 1
-          ) * disk_car.sector_size -
+          ) * disk_car.geom.sector_size -
           partition.part_offset;
     else
       partition.part_size = 0;
@@ -188,7 +188,7 @@ auto recover_BSD(const disk_t &disk_car, const struct disklabel *bsd_header,
           static_cast<uint64_t>(
               to_little_endian(bsd_header->d_partitions[i_max_p_offset].p_size) +
               to_little_endian(bsd_header->d_partitions[i_max_p_offset].p_offset) - 1
-          ) * disk_car.sector_size -
+          ) * disk_car.geom.sector_size -
           partition.part_offset;
     else
       partition.part_size = 0;

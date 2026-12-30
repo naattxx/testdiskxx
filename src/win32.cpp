@@ -296,7 +296,7 @@ auto file_test_availability_win32(const char *device, const int verbose, TESTDIS
         disk_car.sync = file_win32_sync;
         disk_car.access_mode = testdisk_mode;
         disk_car.clean = file_win32_clean;
-        disk_car.sector_size = disk_get_sector_size_win32(handle, device, verbose);
+        disk_car.geom.sector_size = disk_get_sector_size_win32(handle, device, verbose);
         disk_get_geometry_win32(&disk_car.geom, handle, device, verbose);
         disk_car.disk_real_size = disk_get_size_win32(handle, device, verbose);
         file_win32_disk_get_model(handle, disk_car, verbose);
@@ -397,7 +397,7 @@ static auto file_win32_pread_aux(disk_t &disk_car, std::span<std::byte> buf, con
         FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, nullptr, dw,
                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, nullptr);
         log_error("file_win32_pread({},{},buffer,{}({}/{}/{})) seek err {}", (size_t)fd,
-                  buf.size() / disk_car.sector_size, (long unsigned int)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.geom.sector_size, (long unsigned int)(offset / disk_car.geom.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (char *)lpMsgBuf);
         LocalFree(lpMsgBuf);
@@ -414,7 +414,7 @@ static auto file_win32_pread_aux(disk_t &disk_car, std::span<std::byte> buf, con
         if (ret > 0 || offset < disk_car.disk_size)
         {
             log_error("file_win32_pread({},{},buffer,{}({}/{}/{})) read err: ", (size_t)fd,
-                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset),
                       offset2sector(disk_car, offset));
             if (ret < 0)
@@ -456,7 +456,7 @@ static auto file_win32_pwrite_aux(disk_t &disk_car, std::span<const std::byte> b
         FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, nullptr, dw,
                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, nullptr);
         log_error("file_win32_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", (size_t)fd,
-                  buf.size() / disk_car.sector_size, (long unsigned int)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.geom.sector_size, (long unsigned int)(offset / disk_car.geom.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (char *)lpMsgBuf);
         LocalFree(lpMsgBuf);
@@ -472,7 +472,7 @@ static auto file_win32_pwrite_aux(disk_t &disk_car, std::span<const std::byte> b
     if (ret != (signed)buf.size())
     {
         log_error("file_win32_pwrite({},{},buffer,{}({}/{}/{})) write err", (size_t)fd,
-                  buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                  buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                   offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     }
     return ret;
@@ -487,7 +487,7 @@ static auto file_win32_nopwrite(disk_t &disk_car, std::span<const std::byte> buf
 {
     const auto *data = (const struct info_file_win32_struct *)disk_car.data;
     log_warning("file_win32_nopwrite({},{},buffer,{}({}/{}/{})) write refused", (size_t)data->handle,
-                buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                 offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     return -1;
 }

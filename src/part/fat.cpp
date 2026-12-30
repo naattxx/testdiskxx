@@ -90,7 +90,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
       (fat_header->sectors_per_cluster <= 128))
   {
     const unsigned int cluster_size =
-        fat_header->sectors_per_cluster * disk_car.sector_size;
+        fat_header->sectors_per_cluster * disk_car.geom.sector_size;
     std::vector<unsigned char> buffer(cluster_size);
     if (std::cmp_not_equal(
             disk_car.pread(
@@ -100,7 +100,7 @@ static auto fat32_set_part_name(disk_t &disk_car, partition_t &partition,
                      fat_header->fats * to_little_endian(fat_header->fat32_length) +
                      static_cast<uint64_t>(to_little_endian(fat_header->root_cluster) - 2) *
                          fat_header->sectors_per_cluster) *
-                        disk_car.sector_size
+                        disk_car.geom.sector_size
             ),
             cluster_size
         ))
@@ -345,10 +345,10 @@ auto log_fat2_info(const struct fat_boot_sector *fh1,
 auto check_FAT(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::vector<std::byte> buffer(3 * disk_car.sector_size);
+  std::vector<std::byte> buffer(3 * disk_car.geom.sector_size);
   if (static_cast<unsigned>(disk_car.pread(
           disk_car, buffer, partition.part_offset
-      )) != 3 * disk_car.sector_size)
+      )) != 3 * disk_car.geom.sector_size)
   {
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_FAT: can't read FAT boot sector\n");
@@ -367,7 +367,7 @@ auto check_FAT(disk_t &disk_car, partition_t &partition, const int verbose)
       log_error("\n\ntest_FAT()\n");
       log_partition(disk_car, partition);
       log_fat_info(std::start_lifetime_as<struct fat_boot_sector>(buffer.data()),
-                   partition.upart_type, disk_car.sector_size);
+                   partition.upart_type, disk_car.geom.sector_size);
     }
 #endif
     return 1;
@@ -394,14 +394,14 @@ static auto get_next_cluster_fat12(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  std::vector<std::byte> buffer(2 * disk.sector_size);
-  offset_s     = (cluster + cluster / 2) / disk.sector_size;
-  offset_o     = (cluster + cluster / 2) % disk.sector_size;
+  std::vector<std::byte> buffer(2 * disk.geom.sector_size);
+  offset_s     = (cluster + cluster / 2) / disk.geom.sector_size;
+  offset_o     = (cluster + cluster / 2) % disk.geom.sector_size;
   if (static_cast<unsigned>(disk.pread(
           disk, buffer,
           partition.part_offset +
-              static_cast<uint64_t>(offset + offset_s) * disk.sector_size
-      )) != 2 * disk.sector_size)
+              static_cast<uint64_t>(offset + offset_s) * disk.geom.sector_size
+      )) != 2 * disk.geom.sector_size)
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_error("get_next_cluster_fat12 read error\n");
@@ -430,16 +430,16 @@ static auto get_next_cluster_fat16(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  std::vector<std::byte> buffer(disk.sector_size);
+  std::vector<std::byte> buffer(disk.geom.sector_size);
   const auto *p16 = reinterpret_cast<const uint16_t *>(buffer.data());
-  offset_s        = cluster / (disk.sector_size / 2);
-  offset_o        = cluster % (disk.sector_size / 2);
+  offset_s        = cluster / (disk.geom.sector_size / 2);
+  offset_o        = cluster % (disk.geom.sector_size / 2);
   if (std::cmp_not_equal(disk.pread(disk, buffer,
                                     partition.part_offset +
                                         static_cast<uint64_t>(offset +
                                                               offset_s) *
-                                            disk.sector_size),
-                         disk.sector_size))
+                                            disk.geom.sector_size),
+                         disk.geom.sector_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_error("get_next_cluster_fat16 read error\n");
@@ -465,16 +465,16 @@ static auto get_next_cluster_fat32(disk_t &disk, const partition_t &partition,
   unsigned int next_cluster;
   unsigned long int offset_s;
   unsigned long int offset_o;
-  std::vector<std::byte> buffer(disk.sector_size);
+  std::vector<std::byte> buffer(disk.geom.sector_size);
   const auto *p32 = reinterpret_cast<const uint32_t *>(buffer.data());
-  offset_s        = cluster / (disk.sector_size / 4);
-  offset_o        = cluster % (disk.sector_size / 4);
+  offset_s        = cluster / (disk.geom.sector_size / 4);
+  offset_o        = cluster % (disk.geom.sector_size / 4);
   if (std::cmp_not_equal(disk.pread(disk, buffer,
                                     partition.part_offset +
                                         static_cast<uint64_t>(offset +
                                                               offset_s) *
-                                            disk.sector_size),
-                         disk.sector_size))
+                                            disk.geom.sector_size),
+                         disk.geom.sector_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
     log_error("get_next_cluster_fat32 read error\n");
@@ -519,8 +519,8 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
 {
   unsigned long int offset_s, offset_o;
   const unsigned int buffer_size =
-      (upart_type == UP_FAT12 ? 2 * disk_car.sector_size
-                              : disk_car.sector_size);
+      (upart_type == UP_FAT12 ? 2 * disk_car.geom.sector_size
+                              : disk_car.geom.sector_size);
   std::vector<std::byte> buffer(buffer_size);
   /* Offset can be offset to FAT1 or to FAT2 */
   /*  log_trace("set_next_cluster(upart_type={},offset={},cluster={},next_cluster={})\n",upart_type,offset,cluster,next_cluster);
@@ -528,16 +528,16 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
   switch (upart_type)
   {
   case UP_FAT12:
-    offset_s = (cluster + cluster / 2) / disk_car.sector_size;
-    offset_o = (cluster + cluster / 2) % disk_car.sector_size;
+    offset_s = (cluster + cluster / 2) / disk_car.geom.sector_size;
+    offset_o = (cluster + cluster / 2) % disk_car.geom.sector_size;
     break;
   case UP_FAT16:
-    offset_s = cluster / (disk_car.sector_size / 2);
-    offset_o = cluster % (disk_car.sector_size / 2);
+    offset_s = cluster / (disk_car.geom.sector_size / 2);
+    offset_o = cluster % (disk_car.geom.sector_size / 2);
     break;
   case UP_FAT32:
-    offset_s = cluster / (disk_car.sector_size / 4);
-    offset_o = cluster % (disk_car.sector_size / 4);
+    offset_s = cluster / (disk_car.geom.sector_size / 4);
+    offset_o = cluster % (disk_car.geom.sector_size / 4);
     break;
   default:
 #ifndef DISABLED_FOR_FRAMAC
@@ -550,7 +550,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
                                         partition.part_offset +
                                             static_cast<uint64_t>(offset +
                                                                   offset_s) *
-                                                disk_car.sector_size),
+                                                disk_car.geom.sector_size),
                          buffer_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
@@ -592,7 +592,7 @@ auto set_next_cluster(disk_t &disk_car, const partition_t &partition,
                                          partition.part_offset +
                                              static_cast<uint64_t>(offset +
                                                                    offset_s) *
-                                                 disk_car.sector_size),
+                                                 disk_car.geom.sector_size),
                          buffer_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
@@ -610,25 +610,25 @@ auto fat32_get_prev_cluster(disk_t &disk_car, const partition_t &partition,
 {
   const uint32_t *p32;
   uint64_t hd_offset = partition.part_offset +
-                       static_cast<uint64_t>(fat_offset) * disk_car.sector_size;
+                       static_cast<uint64_t>(fat_offset) * disk_car.geom.sector_size;
   unsigned int prev_cluster;
-  std::vector<std::byte> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   p32          = reinterpret_cast<const uint32_t *>(buffer.data());
 
   for (prev_cluster = 2; prev_cluster <= no_of_cluster + 1; prev_cluster++)
   {
-    const unsigned int offset_o = prev_cluster % (disk_car.sector_size / 4);
+    const unsigned int offset_o = prev_cluster % (disk_car.geom.sector_size / 4);
     if ((offset_o == 0) || (prev_cluster == 2))
     {
       if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, hd_offset),
-                             disk_car.sector_size))
+                             disk_car.geom.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
         log_error("{} error", __func__);
 #endif
         return 0;
       }
-      hd_offset += disk_car.sector_size;
+      hd_offset += disk_car.geom.sector_size;
     }
     if ((to_little_endian(p32[offset_o]) & 0xFFFFFFFu) == cluster)
     {
@@ -725,17 +725,17 @@ auto test_FAT(disk_t &disk_car, const struct fat_boot_sector *fat_header,
 #endif
     return 1;
   }
-  if (fat_sector_size(fat_header) != disk_car.sector_size)
+  if (fat_sector_size(fat_header) != disk_car.geom.sector_size)
   {
 #ifndef DISABLED_FOR_FRAMAC
     notes.emplace_back(std::format(
         "check_FAT: number of bytes per sector mismatches {} (FAT) != {} (HD)",
-        fat_sector_size(fat_header), disk_car.sector_size
+        fat_sector_size(fat_header), disk_car.geom.sector_size
     ));
     log_error(
         "check_FAT: number of bytes per sector mismatches {} (FAT) != {} "
         "(HD)",
-        fat_sector_size(fat_header), disk_car.sector_size
+        fat_sector_size(fat_header), disk_car.geom.sector_size
     );
 #endif
     return 1;
@@ -1058,17 +1058,17 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
   uint64_t hd_offset2;
   std::byte *buffer;
   std::byte *buffer2;
-  buffer     = new std::byte[16 * disk.sector_size];
-  buffer2    = new std::byte[16 * disk.sector_size];
+  buffer     = new std::byte[16 * disk.geom.sector_size];
+  buffer2    = new std::byte[16 * disk.geom.sector_size];
   hd_offset  = partition.part_offset +
-               static_cast<uint64_t>(sect_res) * disk.sector_size;
-  hd_offset2 = hd_offset + static_cast<uint64_t>(fat_size) * disk.sector_size;
+               static_cast<uint64_t>(sect_res) * disk.geom.sector_size;
+  hd_offset2 = hd_offset + static_cast<uint64_t>(fat_size) * disk.geom.sector_size;
   reste      = (fat_size > 1000 ? 1000 : fat_size); /* Quick check ! */
-  reste *= disk.sector_size;
+  reste *= disk.geom.sector_size;
   while (reste > 0)
   {
     const unsigned int read_size =
-        (reste > 16 * disk.sector_size ? 16 * disk.sector_size : reste);
+        (reste > 16 * disk.geom.sector_size ? 16 * disk.geom.sector_size : reste);
     reste -= read_size;
     if (std::cmp_not_equal(disk.pread(disk, std::span(buffer, read_size), hd_offset),
                            read_size))
@@ -1095,8 +1095,8 @@ auto comp_FAT(disk_t &disk, const partition_t &partition,
 #ifndef DISABLED_FOR_FRAMAC
       log_error(
           "FAT differs, FAT sectors={}-{}/{}",
-          (hd_offset - partition.part_offset) / disk.sector_size - sect_res,
-          (hd_offset - partition.part_offset + read_size) / disk.sector_size -
+          (hd_offset - partition.part_offset) / disk.geom.sector_size - sect_res,
+          (hd_offset - partition.part_offset + read_size) / disk.geom.sector_size -
               sect_res,
           fat_size
       );
@@ -1292,9 +1292,9 @@ static auto test_OS2MB(const disk_t &disk,
 
 auto check_OS2MB(disk_t &disk, partition_t &partition, const int verbose) -> int
 {
-  std::vector<std::byte> buffer(disk.sector_size);
+  std::vector<std::byte> buffer(disk.geom.sector_size);
   if (std::cmp_not_equal(disk.pread(disk, buffer, partition.part_offset),
-                         disk.sector_size))
+                         disk.geom.sector_size))
   {
 #ifndef DISABLED_FOR_FRAMAC
     screen_buffer_add("check_OS2MB: Read error\n");
@@ -1328,7 +1328,7 @@ auto recover_OS2MB(const disk_t &disk, const struct fat_boot_sector *fat_header,
   /* 1 cylinder */
   partition.upart_type = UP_OS2MB;
   partition.part_size  = static_cast<uint64_t>(disk.geom.heads_per_cylinder) *
-                         disk.geom.sectors_per_head * disk.sector_size;
+                         disk.geom.sectors_per_head * disk.geom.sector_size;
   partition.part_type_i386 = P_OS2MB;
   partition.fsname.clear();
   partition.info.clear();
@@ -1436,8 +1436,8 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
   const uint32_t *p32;
   unsigned int prev_cluster;
   uint64_t hd_offset = partition.part_offset +
-                       static_cast<uint64_t>(fat_offset) * disk_car.sector_size;
-  std::vector<std::byte> buffer(disk_car.sector_size);
+                       static_cast<uint64_t>(fat_offset) * disk_car.geom.sector_size;
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   p32         = reinterpret_cast<const uint32_t *>(buffer.data());
   *next_free  = 0;
   *free_count = 0;
@@ -1445,11 +1445,11 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
   {
     unsigned long int cluster;
     unsigned int offset_o;
-    offset_o = prev_cluster % (disk_car.sector_size / 4);
+    offset_o = prev_cluster % (disk_car.geom.sector_size / 4);
     if ((offset_o == 0) || (prev_cluster == 2))
     {
       if (std::cmp_not_equal(disk_car.pread(disk_car, buffer, hd_offset),
-                             disk_car.sector_size))
+                             disk_car.geom.sector_size))
       {
 #ifndef DISABLED_FOR_FRAMAC
         log_error("{} read error", __func__);
@@ -1458,7 +1458,7 @@ auto fat32_free_info(disk_t &disk_car, const partition_t &partition,
         *free_count = 0xFFFFFFFF;
         return 1;
       }
-      hd_offset += disk_car.sector_size;
+      hd_offset += disk_car.geom.sector_size;
     }
     cluster = to_little_endian(p32[offset_o]) & 0xFFFFFFFu;
     if (cluster == 0)

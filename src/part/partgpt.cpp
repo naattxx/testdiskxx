@@ -226,11 +226,11 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
   uint32_t gpt_entries_size;
   uint64_t gpt_entries_offset;
 
-  auto *buffer = new std::byte[disk_car.sector_size];
+  auto *buffer = new std::byte[disk_car.geom.sector_size];
   gpt          = std::start_lifetime_as<struct gpt_hdr>(buffer);
-  if (std::cmp_not_equal(disk_car.pread(disk_car, std::span(buffer, disk_car.sector_size),
-                                        hdr_lba * disk_car.sector_size),
-                         disk_car.sector_size))
+  if (std::cmp_not_equal(disk_car.pread(disk_car, std::span(buffer, disk_car.geom.sector_size),
+                                        hdr_lba * disk_car.geom.sector_size),
+                         disk_car.geom.sector_size))
   {
     delete[] gpt;
     return new_list_part;
@@ -249,7 +249,7 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
     log_info("hdr_lba_alt={} (expected {})",
              (long long unsigned)to_little_endian(gpt->hdr_lba_alt),
              (hdr_lba == 1 ? (long long unsigned)((disk_car.disk_size - 1) /
-                                                  disk_car.sector_size)
+                                                  disk_car.geom.sector_size)
                            : 1));
     log_info("hdr_lba_start={}",
              (long long unsigned)to_little_endian(gpt->hdr_lba_start));
@@ -260,7 +260,7 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
     log_info("hdr_entsz={}", (long long unsigned)to_little_endian(gpt->hdr_entsz));
   }
   /* Check header size */
-  if (to_little_endian(gpt->hdr_size) < 92 || to_little_endian(gpt->hdr_size) > disk_car.sector_size)
+  if (to_little_endian(gpt->hdr_size) < 92 || to_little_endian(gpt->hdr_size) > disk_car.geom.sector_size)
   {
     screen_buffer_add("GPT: invalid header size.\n");
     delete[] gpt;
@@ -326,13 +326,13 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
     delete[] gpt;
     return new_list_part;
   }
-  gpt_entries_offset = to_little_endian(gpt->hdr_lba_table) * disk_car.sector_size;
+  gpt_entries_offset = to_little_endian(gpt->hdr_lba_table) * disk_car.geom.sector_size;
   if ((hdr_lba == 1) &&
       (to_little_endian(gpt->hdr_lba_self) + to_little_endian(gpt->hdr_size) -
                1 >=
            gpt_entries_offset ||
        gpt_entries_offset >=
-           to_little_endian(gpt->hdr_lba_start) * disk_car.sector_size))
+           to_little_endian(gpt->hdr_lba_start) * disk_car.geom.sector_size))
 
   {
     screen_buffer_add(
@@ -380,10 +380,10 @@ static auto read_part_gpt_aux(disk_t &disk_car, const int verbose,
       new_partition.part_uuid = gpt_entry->ent_uuid;
       new_partition.part_type_gpt = gpt_entry->ent_type;
       new_partition.part_offset =
-          to_little_endian(gpt_entry->ent_lba_start) * disk_car.sector_size;
+          to_little_endian(gpt_entry->ent_lba_start) * disk_car.geom.sector_size;
       new_partition.part_size =
           (to_little_endian(gpt_entry->ent_lba_end) - to_little_endian(gpt_entry->ent_lba_start) + 1) *
-          disk_car.sector_size;
+          disk_car.geom.sector_size;
       new_partition.status = STATUS_PRIM;
       std::ignore = UCSle2str(new_partition.partname,
                 std::span<const char16_t, sizeof(gpt_entry->ent_name) / 2>(
@@ -418,7 +418,7 @@ auto read_part_gpt(disk_t &disk, const int verbose, const bool saveheader)
     return list_part;
   screen_buffer_add("Trying alternate GPT\n");
   list_part = read_part_gpt_aux(disk, verbose, saveheader,
-                                (disk.disk_size - 1) / disk.sector_size);
+                                (disk.disk_size - 1) / disk.geom.sector_size);
   screen_buffer_to_log();
   return list_part;
 }
@@ -439,7 +439,7 @@ void add_partition_gpt_cli(const disk_t &disk_car, list_part_t &list_part,
 {
   assert(current_cmd != nullptr);
   partition_t new_partition(&arch_gpt);
-  new_partition.part_offset = disk_car.sector_size;
+  new_partition.part_offset = disk_car.geom.sector_size;
   new_partition.part_size   = disk_car.disk_size - new_partition.part_offset;
   /*@
     @ loop invariant valid_list_part(list_part);
@@ -454,10 +454,10 @@ void add_partition_gpt_cli(const disk_t &disk_car, list_part_t &list_part,
       part_offset = new_partition.part_offset;
       new_partition.part_offset =
           ask_number_cli(current_cmd,
-                         new_partition.part_offset / disk_car.sector_size, 1,
-                         (disk_car.disk_size - 1) / disk_car.sector_size,
+                         new_partition.part_offset / disk_car.geom.sector_size, 1,
+                         (disk_car.disk_size - 1) / disk_car.geom.sector_size,
                          "Enter the starting sector ") *
-          static_cast<uint64_t>(disk_car.sector_size);
+          static_cast<uint64_t>(disk_car.geom.sector_size);
       new_partition.part_size =
           new_partition.part_size + part_offset - new_partition.part_offset;
     }
@@ -467,12 +467,12 @@ void add_partition_gpt_cli(const disk_t &disk_car, list_part_t &list_part,
           ask_number_cli(
               current_cmd,
               (new_partition.part_offset + new_partition.part_size - 1) /
-                  disk_car.sector_size,
-              new_partition.part_offset / disk_car.sector_size,
-              (disk_car.disk_size - 1) / disk_car.sector_size,
+                  disk_car.geom.sector_size,
+              new_partition.part_offset / disk_car.geom.sector_size,
+              (disk_car.disk_size - 1) / disk_car.geom.sector_size,
               "Enter the ending sector "
-          ) * static_cast<uint64_t>(disk_car.sector_size) +
-          disk_car.sector_size - new_partition.part_offset;
+          ) * static_cast<uint64_t>(disk_car.geom.sector_size) +
+          disk_car.geom.sector_size - new_partition.part_offset;
     }
     else if (check_command(current_cmd, "T,", 2) == 0)
     {

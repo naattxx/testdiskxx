@@ -96,13 +96,13 @@ static void partition_generate_gpt_entry(struct gpt_ent *gpt_entry,
                                          const disk_t &disk_car,
                                          const struct gpt_ent *gpt_entries_org)
 {
-  const int entry = find_gpt_entry(partition.part_offset / disk_car.sector_size,
+  const int entry = find_gpt_entry(partition.part_offset / disk_car.geom.sector_size,
                                    gpt_entries_org);
   gpt_entry->ent_type = partition.part_type_gpt;
-  gpt_entry->ent_lba_start = to_little_endian(partition.part_offset / disk_car.sector_size);
+  gpt_entry->ent_lba_start = to_little_endian(partition.part_offset / disk_car.geom.sector_size);
   gpt_entry->ent_lba_end =
       to_little_endian((partition.part_offset + partition.part_size - 1) /
-           disk_car.sector_size);
+           disk_car.geom.sector_size);
   std::ignore = str2UCSle(std::span<char16_t, sizeof(gpt_entry->ent_name) / 2>(
                 reinterpret_cast<char16_t *>(gpt_entry->ent_name),
                 sizeof(gpt_entry->ent_name) / 2
@@ -179,7 +179,7 @@ static auto write_part_gpt_i386(disk_t &disk_car, const list_part_t &list_part)
       new_partition.status         = STATUS_PRIM;
       new_partition.order          = 1;
       new_partition.part_type_i386 = 0xee;
-      new_partition.part_offset    = disk_car.sector_size;
+      new_partition.part_offset    = disk_car.geom.sector_size;
       new_partition.part_size      = efi_psize - new_partition.part_offset;
       std::ignore = insert_new_partition(list_part_i386, new_partition, false);
     }
@@ -193,7 +193,7 @@ static auto write_part_gpt_i386(disk_t &disk_car, const list_part_t &list_part)
     new_partition.status         = STATUS_PRIM;
     new_partition.order          = 1;
     new_partition.part_type_i386 = 0xee;
-    new_partition.part_offset    = disk_car.sector_size;
+    new_partition.part_offset    = disk_car.geom.sector_size;
     new_partition.part_size = disk_car.disk_size - new_partition.part_offset;
     std::ignore = insert_new_partition(list_part_i386, new_partition, false);
   }
@@ -214,7 +214,7 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     return 0;
   gpt_entries_org = new struct gpt_ent[hdr_entries];
   disk_car.pread(disk_car, std::as_writable_bytes(std::span(gpt_entries_org, hdr_entries)),
-                 2 * disk_car.sector_size);
+                 2 * disk_car.geom.sector_size);
 
   gpt_entries = new struct gpt_ent[hdr_entries];
   for (const partition_t &element : list_part)
@@ -226,17 +226,17 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     }
   }
   gpt = std::start_lifetime_as<struct gpt_hdr>(
-      new std::byte[disk_car.sector_size]
+      new std::byte[disk_car.geom.sector_size]
   );
   gpt_org = std::start_lifetime_as<struct gpt_hdr>(
-      new std::byte[disk_car.sector_size]
+      new std::byte[disk_car.geom.sector_size]
   );
   if (std::cmp_equal(
           disk_car.pread(disk_car,
                          std::span(reinterpret_cast<std::byte *>(gpt_org),
-                                   disk_car.sector_size),
-                         disk_car.sector_size),
-          disk_car.sector_size
+                                   disk_car.geom.sector_size),
+                         disk_car.geom.sector_size),
+          disk_car.geom.sector_size
       ))
     gpt->hdr_guid = gpt_org->hdr_guid;
   else
@@ -248,14 +248,14 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   gpt->hdr_entries   = to_little_endian(hdr_entries);
   gpt->hdr_entsz     = to_little_endian(sizeof(struct gpt_ent));
   gpt->__reserved    = to_little_endian(0);
-  gpt->hdr_lba_start = to_little_endian(1 + gpt_entries_size / disk_car.sector_size + 1);
+  gpt->hdr_lba_start = to_little_endian(1 + gpt_entries_size / disk_car.geom.sector_size + 1);
   gpt->hdr_lba_end =
-      to_little_endian((disk_car.disk_size - 1 - gpt_entries_size) / disk_car.sector_size -
+      to_little_endian((disk_car.disk_size - 1 - gpt_entries_size) / disk_car.geom.sector_size -
            1);
   gpt->hdr_crc_table =
       to_little_endian(get_crc32(std::span(reinterpret_cast<const unsigned char*>(gpt_entries), gpt_entries_size), 0xFFFFFFFF) ^ 0xFFFFFFFF);
   gpt->hdr_lba_self  = to_little_endian(1);
-  gpt->hdr_lba_alt   = to_little_endian((disk_car.disk_size - 1) / disk_car.sector_size);
+  gpt->hdr_lba_alt   = to_little_endian((disk_car.disk_size - 1) / disk_car.geom.sector_size);
   gpt->hdr_lba_table = to_little_endian(1 + 1);
   gpt->hdr_crc_self  = to_little_endian(0);
   gpt->hdr_crc_self =
@@ -270,7 +270,7 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
                                          std::as_bytes(std::span(gpt_entries,
                                                                  hdr_entries)),
                                          to_little_endian(gpt->hdr_lba_table) *
-                                             disk_car.sector_size),
+                                             disk_car.geom.sector_size),
                          gpt_entries_size))
   {
     delete[] gpt_org;
@@ -282,10 +282,10 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   if (std::cmp_not_equal(
           disk_car.pwrite(disk_car,
                           std::span(reinterpret_cast<std::byte *>(gpt),
-                                    disk_car.sector_size),
+                                    disk_car.geom.sector_size),
                           to_little_endian(gpt->hdr_lba_self) *
-                              disk_car.sector_size),
-          disk_car.sector_size
+                              disk_car.geom.sector_size),
+          disk_car.geom.sector_size
       ))
   {
     delete[] gpt_org;
@@ -294,10 +294,10 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
     delete[] gpt_entries;
     return 1;
   }
-  gpt->hdr_lba_self = to_little_endian((disk_car.disk_size - 1) / disk_car.sector_size);
+  gpt->hdr_lba_self = to_little_endian((disk_car.disk_size - 1) / disk_car.geom.sector_size);
   gpt->hdr_lba_alt  = to_little_endian(1);
   gpt->hdr_lba_table =
-      to_little_endian((disk_car.disk_size - 1 - gpt_entries_size) / disk_car.sector_size);
+      to_little_endian((disk_car.disk_size - 1 - gpt_entries_size) / disk_car.geom.sector_size);
   gpt->hdr_crc_self = to_little_endian(0);
   gpt->hdr_crc_self =
       to_little_endian(get_crc32(std::span(reinterpret_cast<const unsigned char*>(gpt), to_little_endian(gpt->hdr_size)), 0xFFFFFFFF) ^ 0xFFFFFFFF);
@@ -305,7 +305,7 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
                                          std::as_bytes(std::span(gpt_entries,
                                                                  hdr_entries)),
                                          to_little_endian(gpt->hdr_lba_table) *
-                                             disk_car.sector_size),
+                                             disk_car.geom.sector_size),
                          gpt_entries_size))
   {
     delete[] gpt_org;
@@ -317,10 +317,10 @@ auto write_part_gpt(disk_t &disk_car, const list_part_t &list_part,
   if (std::cmp_not_equal(
           disk_car.pwrite(disk_car,
                           std::span(reinterpret_cast<std::byte *>(gpt),
-                                    disk_car.sector_size),
+                                    disk_car.geom.sector_size),
                           to_little_endian(gpt->hdr_lba_self) *
-                              disk_car.sector_size),
-          disk_car.sector_size
+                              disk_car.geom.sector_size),
+          disk_car.geom.sector_size
       ))
   {
     delete[] gpt_org;

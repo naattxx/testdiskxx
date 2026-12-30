@@ -108,28 +108,28 @@ void search_location_init(const disk_t &disk_car,
     if (fast_mode > 1)
     {
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 0, 1).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(0, 1, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 1, 1).to_offset(disk_car.geom);
       update_location();
     }
     else
     {
       // CHS H=0,1,2 S=1
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 0, 1).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 1, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 1, 1).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 2, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 2, 1).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
     }
     search_location_info[search_location_nbr].offset = 0;
     search_location_info[search_location_nbr].inc    = 2048 * 512;
@@ -148,39 +148,39 @@ void search_location_init(const disk_t &disk_car,
     {
       // CHS H=0,1,2 S=7
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 0, 7).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 0, 7).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 1, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 1, 1).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 2, 7).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 2, 7).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
     }
     else
     {
       search_location_info[search_location_nbr].offset =
-          CHS_t(0, 0, 7).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(0, 0, 7).to_offset(disk_car.geom);
       search_location_info[search_location_nbr].inc = location_boundary;
       update_location();
     }
     search_location_info[search_location_nbr].offset =
-        CHS_t(0, 0, 7).to_offset(disk_car.geom, disk_car.sector_size);
+        CHS_t(0, 0, 7).to_offset(disk_car.geom);
     search_location_info[search_location_nbr].inc = 2048 * 512;
     update_location();
     /* test_nbr==3 ou test_nbr==4, NTFS or HFS backup boot sector */
     if (disk_car.arch == &arch_i386)
     {
       search_location_info[search_location_nbr].offset =
-          (CHS_t(1, 0, 1).to_LBA(disk_car.geom) - 1) * disk_car.sector_size;
+          (CHS_t(1, 0, 1).to_LBA(disk_car.geom) - 1) * disk_car.geom.sector_size;
       search_location_info[search_location_nbr].inc =
-          CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+          CHS_t(1, 0, 1).to_offset(disk_car.geom);
       update_location();
     }
     else
@@ -204,28 +204,28 @@ void search_location_init(const disk_t &disk_car,
         if (disk_car.arch == &arch_i386)
         {
           search_location_info[search_location_nbr].offset =
-              CHS_t(0, 0, 1).to_offset(disk_car.geom, disk_car.sector_size) +
+              CHS_t(0, 0, 1).to_offset(disk_car.geom) +
               hd_offset;
           search_location_info[search_location_nbr].inc =
-              CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+              CHS_t(1, 0, 1).to_offset(disk_car.geom);
           update_location();
           search_location_info[search_location_nbr].offset =
-              CHS_t(0, 1, 1).to_offset(disk_car.geom, disk_car.sector_size) +
+              CHS_t(0, 1, 1).to_offset(disk_car.geom) +
               hd_offset;
           search_location_info[search_location_nbr].inc =
-              CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+              CHS_t(1, 0, 1).to_offset(disk_car.geom);
           update_location();
           search_location_info[search_location_nbr].offset =
-              CHS_t(0, 2, 1).to_offset(disk_car.geom, disk_car.sector_size) +
+              CHS_t(0, 2, 1).to_offset(disk_car.geom) +
               hd_offset;
           search_location_info[search_location_nbr].inc =
-              CHS_t(1, 0, 1).to_offset(disk_car.geom, disk_car.sector_size);
+              CHS_t(1, 0, 1).to_offset(disk_car.geom);
           update_location();
         }
         else
         {
           search_location_info[search_location_nbr].offset =
-              CHS_t(0, 0, 1).to_offset(disk_car.geom, disk_car.sector_size) +
+              CHS_t(0, 0, 1).to_offset(disk_car.geom) +
               hd_offset;
           search_location_info[search_location_nbr].inc = location_boundary;
           update_location();

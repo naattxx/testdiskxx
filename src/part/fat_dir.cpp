@@ -379,8 +379,8 @@ auto fat_dir_struct::get_dir(disk_t &disk_car, const partition_t &partition,
                                               : to_little_endian(fat_header->total_sect));
     start_fat1 = to_little_endian(fat_header->reserved);
     start_data = start_fat1 + fat_header->fats * fat_length +
-                 (get_dir_entries(fat_header) * 32 + disk_car.sector_size - 1) /
-                     disk_car.sector_size;
+                 (get_dir_entries(fat_header) * 32 + disk_car.geom.sector_size - 1) /
+                     disk_car.geom.sector_size;
     no_of_cluster = (part_size - start_data) / fat_header->sectors_per_cluster;
     nbr_cluster   = 0;
     while (!is_EOC(cluster, partition.upart_type) && cluster >= 2 &&
@@ -469,14 +469,14 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
                           dir_list_t &dir_list) -> int
 {
   const unsigned int root_size =
-      (get_dir_entries(fat_header) * 32 + disk_car.sector_size - 1) /
-      disk_car.sector_size * disk_car.sector_size;
+      (get_dir_entries(fat_header) * 32 + disk_car.geom.sector_size - 1) /
+      disk_car.geom.sector_size * disk_car.geom.sector_size;
   if (root_size == 0)
     return -1;
 #ifndef DISABLED_FOR_FRAMAC
   if (dir_data.verbose > 1)
   {
-     log_trace("fat1x_rootdir root_size={} sectors",root_size/disk_car.sector_size);
+     log_trace("fat1x_rootdir root_size={} sectors",root_size/disk_car.geom.sector_size);
   }
 #endif
   {
@@ -487,7 +487,7 @@ static auto fat1x_rootdir(disk_t &disk_car, const partition_t &partition,
                  static_cast<uint64_t>((to_little_endian(fat_header->reserved) +
                                         fat_header->fats *
                                             to_little_endian(fat_header->fat_length)) *
-                                       disk_car.sector_size);
+                                       disk_car.geom.sector_size);
     if (std::cmp_not_equal(
             disk_car.pread(disk_car,
                            std::as_writable_bytes(std::span(buffer_dir)),
@@ -590,8 +590,8 @@ auto fat_dir_struct::copy_file(disk_t &disk_car, const partition_t &partition,
                                             : to_little_endian(fat_header->total_sect));
   start_fat1 = to_little_endian(fat_header->reserved);
   start_data = start_fat1 + fat_header->fats * fat_length +
-               (get_dir_entries(fat_header) * 32 + disk_car.sector_size - 1) /
-                   disk_car.sector_size;
+               (get_dir_entries(fat_header) * 32 + disk_car.geom.sector_size - 1) /
+                   disk_car.geom.sector_size;
   no_of_cluster = (part_size - start_data) / sectors_per_cluster;
 #ifndef DISABLED_FOR_FRAMAC
   log_trace("fat_copy dst={} first_cluster={} ({}) size={}", new_file,

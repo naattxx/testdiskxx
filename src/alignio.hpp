@@ -48,14 +48,14 @@ static auto align_pread(decltype(disk_t::pread) fnct_pread, disk_t &disk_car,
     -> int
 {
     const uint64_t offset_new = offset + disk_car.offset;
-    const unsigned int count_new = ((offset_new % disk_car.sector_size) + buf.size() + disk_car.sector_size - 1) /
-                                   disk_car.sector_size * disk_car.sector_size;
+    const unsigned int count_new = ((offset_new % disk_car.geom.sector_size) + buf.size() + disk_car.geom.sector_size - 1) /
+                                   disk_car.geom.sector_size * disk_car.geom.sector_size;
     /*@ assert count_new >= buf.size(); */
     /*@ assert count_new >= disk_car->sector_size; */
     /*@ assert count_new > 0; */
     if (buf.size() != count_new ||
         ((disk_car.access_mode & TESTDISK_O::DIRECT) == TESTDISK_O::DIRECT &&
-         (((size_t)buf.data() & (disk_car.sector_size - 1)) != 0) &&
+         (((size_t)buf.data() & (disk_car.geom.sector_size - 1)) != 0) &&
          (buf.data() != disk_car.rbuffer.data() || disk_car.rbuffer.size() < count_new)))
     {
         if (disk_car.rbuffer.size() < count_new || disk_car.rbuffer.empty())
@@ -72,9 +72,9 @@ static auto align_pread(decltype(disk_t::pread) fnct_pread, disk_t &disk_car,
         /*@ assert \freeable(disk_car.rbuffer); */
         /*@ assert valid_disk(disk_car); */
         int res = fnct_pread(disk_car, disk_car.rbuffer,
-                             offset_new / disk_car.sector_size *
-                                 disk_car.sector_size);
-        memcpy(buf.data(), disk_car.rbuffer.data() + (offset_new % disk_car.sector_size), buf.size());
+                             offset_new / disk_car.geom.sector_size *
+                                 disk_car.geom.sector_size);
+        memcpy(buf.data(), disk_car.rbuffer.data() + (offset_new % disk_car.geom.sector_size), buf.size());
         /*@ assert \freeable(disk_car.rbuffer.data()) && disk_car.rbuffer.size() > 0; */
         /*@ assert valid_disk(disk_car); */
         return (std::cmp_less(res ,buf.size()) ? res : static_cast<signed>(buf.size()));
@@ -103,11 +103,11 @@ static auto align_pwrite(decltype(disk_t::pread) fnct_pread,
                          const uint64_t offset) -> int
 {
     const uint64_t offset_new = offset + disk_car.offset;
-    const unsigned int count_new = ((offset_new % disk_car.sector_size) + buf.size() + disk_car.sector_size - 1) /
-                                   disk_car.sector_size * disk_car.sector_size;
+    const unsigned int count_new = ((offset_new % disk_car.geom.sector_size) + buf.size() + disk_car.geom.sector_size - 1) /
+                                   disk_car.geom.sector_size * disk_car.geom.sector_size;
     if (buf.size() != count_new ||
         ((disk_car.access_mode & TESTDISK_O::DIRECT) == TESTDISK_O::DIRECT &&
-         (((size_t)buf.data() & (disk_car.sector_size - 1)) != 0)))
+         (((size_t)buf.data() & (disk_car.geom.sector_size - 1)) != 0)))
     {
         if (disk_car.wbuffer.size() < count_new || disk_car.wbuffer.empty())
         {
@@ -124,15 +124,15 @@ static auto align_pwrite(decltype(disk_t::pread) fnct_pread,
         /*@ assert \freeable(disk_car->wbuffer); */
         /*@ assert valid_disk(disk_car); */
         if (fnct_pread(disk_car, disk_car.wbuffer,
-                       offset_new / disk_car.sector_size * disk_car.sector_size) < 0)
+                       offset_new / disk_car.geom.sector_size * disk_car.geom.sector_size) < 0)
         {
             log_error("read failed but trying to write anyway");
             disk_car.wbuffer.clear();
         }
-        memcpy(disk_car.wbuffer.data() + (offset_new % disk_car.sector_size), buf.data(), buf.size());
+        memcpy(disk_car.wbuffer.data() + (offset_new % disk_car.geom.sector_size), buf.data(), buf.size());
         int res = fnct_pwrite(disk_car, disk_car.wbuffer,
-                              offset_new / disk_car.sector_size *
-                                  disk_car.sector_size);
+                              offset_new / disk_car.geom.sector_size *
+                                  disk_car.geom.sector_size);
         /*@ assert \freeable(disk_car.wbuffer) && disk_car.wbuffer_size > 0; */
         /*@ assert valid_disk(disk_car); */
         return (std::cmp_less(res ,buf.size()) ? res : static_cast<signed>(buf.size()));

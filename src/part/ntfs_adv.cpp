@@ -166,7 +166,7 @@ static void ntfs_write_boot_sector(
   }
   if (disk.pwrite(disk, newboot,
                   partition.part_offset + partition.part_size -
-                      disk.sector_size) != newboot.size())
+                      disk.geom.sector_size) != newboot.size())
   {
     ; // display_message("Write error: Can't write new NTFS backup boot
       // sector\n");
@@ -345,7 +345,7 @@ static auto find_partition_location(const disk_t &disk_car,
                     ? info_mft[i].mft_lcn
                     : info_mft[i].mftmirr_lcn) *
                    sec_per_cluster) *
-              disk_car.sector_size;
+              disk_car.geom.sector_size;
           if (find_partition == 0)
             log_info("Potential partition:");
           log_partition(disk_car, partition);
@@ -383,9 +383,9 @@ static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
   }
   newboot = orgboot;
   memcpy(ntfs_header->system_id, "NTFS    ", 8);
-  ntfs_header->sector_size[0]      = disk_car.sector_size & 0xFF;
-  ntfs_header->sector_size[1]      = disk_car.sector_size >> 8;
-  ntfs_header->sectors_per_cluster = cluster_size / disk_car.sector_size;
+  ntfs_header->sector_size[0]      = disk_car.geom.sector_size & 0xFF;
+  ntfs_header->sector_size[1]      = disk_car.geom.sector_size >> 8;
+  ntfs_header->sectors_per_cluster = cluster_size / disk_car.geom.sector_size;
   ntfs_header->reserved            = to_little_endian(0);
   ntfs_header->fats                = 0;
   ntfs_header->dir_entries[0]      = 0;
@@ -397,10 +397,10 @@ static auto create_ntfs_boot_sectors(disk_t &disk_car, partition_t &partition,
   ntfs_header->secs_track          = to_little_endian(disk_car.geom.sectors_per_head);
   ntfs_header->heads               = to_little_endian(disk_car.geom.heads_per_cylinder);
   /* absolute sector address from the beginning of the disk (!= FAT) */
-  ntfs_header->hidden     = to_little_endian(partition.part_offset / disk_car.sector_size);
+  ntfs_header->hidden     = to_little_endian(partition.part_offset / disk_car.geom.sector_size);
   ntfs_header->total_sect = to_little_endian(0);
   ntfs_header->sectors_nbr =
-      to_little_endian(partition.part_size / disk_car.sector_size - 1);
+      to_little_endian(partition.part_size / disk_car.geom.sector_size - 1);
   ntfs_header->mft_lcn     = to_little_endian(mft_lcn);
   ntfs_header->mftmirr_lcn = to_little_endian(mftmirr_lcn);
   ntfs_header->clusters_per_mft_record =
@@ -461,7 +461,7 @@ static auto read_mft_info(disk_t &disk_car, const partition_t &partition,
   const ntfs_attribnonresident *attr80;
   if (disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                      partition.part_offset +
-                         mft_sector * disk_car.sector_size) != sizeof(buffer))
+                         mft_sector * disk_car.geom.sector_size) != sizeof(buffer))
   {
     return read_mft_info_res::CANNOT_READ;
   }
@@ -613,11 +613,11 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
   wattroff(stdscr, A_REVERSE);
 #endif
   /* try to find MFT Backup first */
-  for (sector = (partition.part_size / disk_car.sector_size / 2 > 20
-                     ? partition.part_size / disk_car.sector_size / 2 - 20
+  for (sector = (partition.part_size / disk_car.geom.sector_size / 2 > 20
+                     ? partition.part_size / disk_car.geom.sector_size / 2 - 20
                      : 1);
-       sector < partition.part_size / disk_car.sector_size &&
-       sector <= partition.part_size / disk_car.sector_size / 2 + 20 &&
+       sector < partition.part_size / disk_car.geom.sector_size &&
+       sector <= partition.part_size / disk_car.geom.sector_size / 2 + 20 &&
        ind_stop == 0;
        sector++)
   {
@@ -625,7 +625,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
             disk_car,
             std::as_writable_bytes(std::span<char, 0x400>(buffer, 0x400)),
             partition.part_offset +
-                sector * static_cast<uint64_t>(disk_car.sector_size)
+                sector * static_cast<uint64_t>(disk_car.geom.sector_size)
         ) == 0x400)
     {
       const auto *record =
@@ -690,7 +690,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
     }
   }
   for (sector = 1;
-       (sector < partition.part_size / disk_car.sector_size) && (ind_stop == 0);
+       (sector < partition.part_size / disk_car.geom.sector_size) && (ind_stop == 0);
        sector++)
   {
 #ifdef HAVE_NCURSES
@@ -714,7 +714,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
             disk_car,
             std::as_writable_bytes(std::span<char, 0x400>(buffer, 0x400)),
             partition.part_offset +
-                sector * static_cast<uint64_t>(disk_car.sector_size)
+                sector * static_cast<uint64_t>(disk_car.geom.sector_size)
         ) == 0x400)
     {
       const auto *record =
@@ -813,7 +813,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
                 disk_car,
                 std::as_writable_bytes(std::span(buffer, mft_record_size)),
                 partition.part_offset +
-                    mft_lcn * sectors_per_cluster * disk_car.sector_size +
+                    mft_lcn * sectors_per_cluster * disk_car.geom.sector_size +
                     5 * static_cast<uint64_t>(mft_record_size)
             ),
             mft_record_size
@@ -839,7 +839,7 @@ auto rebuild_NTFS_BS(disk_t &disk_car, partition_t &partition,
       index_block_size = 4096;
     log_info("ntfs_find_mft: index_block_size    {}", index_block_size);
     auto expected_bootsectors = create_ntfs_boot_sectors(disk_car, partition,
-                            sectors_per_cluster * disk_car.sector_size, mft_lcn,
+                            sectors_per_cluster * disk_car.geom.sector_size, mft_lcn,
                             mftmirr_lcn, mft_record_size, index_block_size);
     if (expected_bootsectors) {
       auto &[orgboot, newboot] = *expected_bootsectors;

@@ -379,7 +379,7 @@ static auto fat32_find_root_cluster(
 {
   unsigned long int root_cluster  = 0;
   const uint64_t start_data       = reserved + fats * fat_length;
-  const unsigned int cluster_size = sectors_per_cluster * disk_car.sector_size;
+  const unsigned int cluster_size = sectors_per_cluster * disk_car.geom.sector_size;
   if (verbose > 0)
     log_trace("fat32_find_root_cluster(sectors_per_cluster={},no_of_cluster={},reserved={},fat_length={},expert={},first_free_cluster={})",sectors_per_cluster,no_of_cluster,reserved,fat_length,expert,first_free_cluster);
   if (sectors_per_cluster == 0)
@@ -420,7 +420,7 @@ static auto fat32_find_root_cluster(
                   partition.part_offset +
                       (start_data + static_cast<uint64_t>(root_cluster - 2) *
                                         sectors_per_cluster) *
-                          disk_car.sector_size
+                          disk_car.geom.sector_size
               ),
               cluster_size
           ))
@@ -509,7 +509,7 @@ static auto fat32_find_root_cluster(
                                        (start_data +
                                         static_cast<uint64_t>(cluster - 2) *
                                             sectors_per_cluster) *
-                                           disk_car.sector_size,
+                                           disk_car.geom.sector_size,
                                    cluster) != 0)
               {
                 /*	    if(verbose) */
@@ -557,7 +557,7 @@ static auto fat32_find_root_cluster(
                             partition.part_offset +
                                 (start_data + static_cast<uint64_t>(tmp - 2) *
                                                   sectors_per_cluster) *
-                                    disk_car.sector_size
+                                    disk_car.geom.sector_size
                         ),
                         cluster_size
                     ))
@@ -822,26 +822,26 @@ static auto find_dir_entries(disk_t &disk_car, const partition_t &partition,
   uint64_t hd_offset;
   unsigned int i;
   int dir_entry_found = 0;
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<unsigned char> buffer(disk_car.geom.sector_size);
   for (i = 0, hd_offset = partition.part_offset +
-                          static_cast<uint64_t>(offset) * disk_car.sector_size;
-       i < 200 && i < offset; i++, hd_offset -= disk_car.sector_size)
+                          static_cast<uint64_t>(offset) * disk_car.geom.sector_size;
+       i < 200 && i < offset; i++, hd_offset -= disk_car.geom.sector_size)
   {
     if (std::cmp_not_equal(
             disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                            hd_offset),
-            disk_car.sector_size
+            disk_car.geom.sector_size
         ))
     {
       log_error("dir_entries: read error, dir_entries>={} ({} sectors)\n",
-                i * (disk_car.sector_size / 32), i);
+                i * (disk_car.geom.sector_size / 32), i);
     }
     else
     {
       unsigned int j;
       /* A directory entry is 32 bytes long 	*
        * Entries has allocated by whole sector 	*/
-      for (j = disk_car.sector_size / 32 - 1; j > 0; j--)
+      for (j = disk_car.geom.sector_size / 32 - 1; j > 0; j--)
       {
         if (verbose > 1)
         {
@@ -866,7 +866,7 @@ static auto find_dir_entries(disk_t &disk_car, const partition_t &partition,
         {
           if (check_FAT_dir_entry(&buffer[j * 32], j) != 1)
           { /* Must be in the FAT table */
-            return (i - 1) * (disk_car.sector_size / 32);
+            return (i - 1) * (disk_car.geom.sector_size / 32);
           }
         }
       }
@@ -883,23 +883,23 @@ static auto analyse_dir_entries(disk_t &disk_car, const partition_t &partition,
   int etat                  = 0;
   unsigned int sector_etat1 = 0;
   uint64_t hd_offset;
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<unsigned char> buffer(disk_car.geom.sector_size);
   hd_offset    = partition.part_offset +
-                 static_cast<uint64_t>(offset) * disk_car.sector_size;
+                 static_cast<uint64_t>(offset) * disk_car.geom.sector_size;
   for (i = 0; i < 200; i++)
   {
     if (std::cmp_not_equal(
             disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                            hd_offset),
-            disk_car.sector_size
+            disk_car.geom.sector_size
         ))
     {
       log_error("dir_entries: read error, dir_entries>={} ({} sectors)\n",
-                i * (disk_car.sector_size / 32), i);
+                i * (disk_car.geom.sector_size / 32), i);
     }
     else
     {
-      for (j = 0; j < (disk_car.sector_size / 32); j++)
+      for (j = 0; j < (disk_car.geom.sector_size / 32); j++)
       {
         if (check_FAT_dir_entry(&buffer[j * 0x20], j) == 0)
         { /* Empty entry */
@@ -929,13 +929,13 @@ static auto analyse_dir_entries(disk_t &disk_car, const partition_t &partition,
             /* Data found */
             if (verbose > 0)
               ; // log_verbose("dir_entries 1->2 {}\n",
-                // i*(disk_car.sector_size/32)+j);
-            return i * (disk_car.sector_size / 32);
+                // i*(disk_car.geom.sector_size/32)+j);
+            return i * (disk_car.geom.sector_size / 32);
           }
         }
       }
     }
-    hd_offset += disk_car.sector_size;
+    hd_offset += disk_car.geom.sector_size;
   }
   return 0;
 }
@@ -953,15 +953,15 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
   {
     root_size_max = 4096;
   }
-  root_dir_size = (root_size_max * 32 + disk_car.sector_size - 1) /
-                  disk_car.sector_size * disk_car.sector_size;
+  root_dir_size = (root_size_max * 32 + disk_car.geom.sector_size - 1) /
+                  disk_car.geom.sector_size * disk_car.geom.sector_size;
   std::vector<unsigned char> buffer_dir(root_dir_size);
   if (std::cmp_not_equal(
           disk_car.pread(
               disk_car, std::as_writable_bytes(std::span(buffer_dir)),
               partition.part_offset +
                   static_cast<uint64_t>(reserved + fats * fat_length) *
-                      disk_car.sector_size
+                      disk_car.geom.sector_size
           ),
           root_dir_size
       ))
@@ -989,17 +989,17 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
         ; // log_verbose("Directory %s used
           // inode={}\n",current_file.name,new_inode);
       }
-      for (dir_entries = disk_car.sector_size / 32;
+      for (dir_entries = disk_car.geom.sector_size / 32;
            dir_entries <= root_size_max;
-           dir_entries += disk_car.sector_size / 32)
+           dir_entries += disk_car.geom.sector_size / 32)
       {
         const uint64_t start_data =
             reserved + fats * fat_length +
-            (dir_entries + (disk_car.sector_size / 32) - 1) /
-                (disk_car.sector_size / 32);
+            (dir_entries + (disk_car.geom.sector_size / 32) - 1) /
+                (disk_car.geom.sector_size / 32);
         const unsigned int sectors_per_cluster = calcul_sectors_per_cluster(
-            upart_type, partition.part_size / disk_car.sector_size - start_data,
-            fat_length, disk_car.sector_size
+            upart_type, partition.part_size / disk_car.geom.sector_size - start_data,
+            fat_length, disk_car.geom.sector_size
         );
         if (verbose > 1)
         {
@@ -1007,13 +1007,13 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
             // {}\n",dir_entries,sectors_per_cluster);
         }
         if (std::cmp_equal(
-                disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer_dir)).first(disk_car.sector_size),
+                disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer_dir)).first(disk_car.geom.sector_size),
                                partition.part_offset +
                                    (start_data +
                                     static_cast<uint64_t>(new_inode - 2) *
                                         sectors_per_cluster) *
-                                       disk_car.sector_size),
-                disk_car.sector_size
+                                       disk_car.geom.sector_size),
+                disk_car.geom.sector_size
             ) &&
             (buffer_dir[0] == '.' && is_fat_directory(buffer_dir.data())))
 
@@ -1033,9 +1033,9 @@ static auto analyse_dir_entries2(disk_t &disk_car, const partition_t &partition,
           }
           if (cluster_prev == 0 && cluster == new_inode)
           {
-            return ((dir_entries + (disk_car.sector_size / 32) - 1) /
-                    (disk_car.sector_size / 32)) *
-                   (disk_car.sector_size / 32);
+            return ((dir_entries + (disk_car.geom.sector_size / 32) - 1) /
+                    (disk_car.geom.sector_size / 32)) *
+                   (disk_car.geom.sector_size / 32);
           }
         }
       }
@@ -1201,7 +1201,7 @@ static void menu_write_fat_boot_sector(disk_t &disk_car, partition_t &partition,
       const upart_type_t old_upart_type = upart_type;
       partition.upart_type              = upart_type;
       io_redir_add_redir(disk_car, partition.part_offset,
-                         3 * disk_car.sector_size, 0, newboot);
+                         3 * disk_car.geom.sector_size, 0, newboot);
       dir_partition(disk_car, partition, verbose, false);
       io_redir_del_redir(disk_car, partition.part_offset);
       partition.upart_type = old_upart_type;
@@ -1228,16 +1228,16 @@ static void menu_write_fat_boot_sector(disk_t &disk_car, partition_t &partition,
     {
       if (static_cast<unsigned>(disk_car.pwrite(
               disk_car,
-              std::as_bytes(std::span(newboot, 3 * disk_car.sector_size)),
+              std::as_bytes(std::span(newboot, 3 * disk_car.geom.sector_size)),
               partition.part_offset
-          )) != 3 * disk_car.sector_size ||
+          )) != 3 * disk_car.geom.sector_size ||
           static_cast<unsigned>(disk_car.pwrite(
               disk_car,
-              std::as_bytes(std::span(newboot, 3 * disk_car.sector_size)),
+              std::as_bytes(std::span(newboot, 3 * disk_car.geom.sector_size)),
               partition.part_offset + static_cast<uint64_t>(to_little_endian(
                                           fat_header->backup_boot
-                                      )) * disk_car.sector_size
-          )) != 3 * disk_car.sector_size)
+                                      )) * disk_car.geom.sector_size
+          )) != 3 * disk_car.geom.sector_size)
         err = 1;
     }
     else
@@ -1276,29 +1276,29 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
   struct fat_boot_sector *fat_header;
   int error                   = 0;
   unsigned long int part_size = 0;
-  orgboot                     = new unsigned char[3 * disk_car.sector_size];
-  newboot                     = new unsigned char[3 * disk_car.sector_size];
+  orgboot                     = new unsigned char[3 * disk_car.geom.sector_size];
+  newboot                     = new unsigned char[3 * disk_car.geom.sector_size];
   org_fat_header = std::start_lifetime_as<struct fat_boot_sector>(orgboot);
   fat_header     = std::start_lifetime_as<struct fat_boot_sector>(newboot);
   if (static_cast<unsigned>(disk_car.pread(
           disk_car,
-          std::as_writable_bytes(std::span(orgboot, 3 * disk_car.sector_size)),
+          std::as_writable_bytes(std::span(orgboot, 3 * disk_car.geom.sector_size)),
           partition.part_offset
-      )) != 3 * disk_car.sector_size)
+      )) != 3 * disk_car.geom.sector_size)
   {
     log_error("create_fat_boot_sector: Can't read old boot sector\n");
-    memset(orgboot, 0, 3 * disk_car.sector_size);
+    memset(orgboot, 0, 3 * disk_car.geom.sector_size);
   }
-  memcpy(newboot, orgboot, 3 * disk_car.sector_size);
-  if (3 * disk_car.sector_size >= DEFAULT_SECTOR_SIZE &&
+  memcpy(newboot, orgboot, 3 * disk_car.geom.sector_size);
+  if (3 * disk_car.geom.sector_size >= DEFAULT_SECTOR_SIZE &&
       (to_little_endian(fat_header->marker) != 0xAA55 ||
        ((fat_header->ignored[0] != 0xeb || fat_header->ignored[2] != 0x90) &&
         fat_header->ignored[0] != 0xe9)))
   {
     write_FAT_boot_code_aux(newboot);
   }
-  fat_header->sector_size[0] = disk_car.sector_size & 0xFF;
-  fat_header->sector_size[1] = disk_car.sector_size >> 8;
+  fat_header->sector_size[0] = disk_car.geom.sector_size & 0xFF;
+  fat_header->sector_size[1] = disk_car.geom.sector_size >> 8;
   fat_header->fats           = fats;
   fat_header->secs_track     = to_little_endian(disk_car.geom.sectors_per_head);
   fat_header->heads          = to_little_endian(disk_car.geom.heads_per_cylinder);
@@ -1322,7 +1322,7 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
     fat_header->hidden=to_little_endian(disk_car->geom.sectors_per_head);
   else
 #endif
-  fat_header->hidden = to_little_endian((partition.part_offset / disk_car.sector_size));
+  fat_header->hidden = to_little_endian((partition.part_offset / disk_car.geom.sector_size));
   fat_header->sectors_per_cluster = sectors_per_cluster;
   fat_header->reserved            = to_little_endian(reserved);
   /* The filesystem size can be smaller than the partition size */
@@ -1331,26 +1331,26 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
   case UP_FAT12:
     part_size =
         to_little_endian(fat_header->reserved) + fats * fat_length +
-        dir_entries * 32 / disk_car.sector_size +
-        sectors_per_cluster * (fat_length * disk_car.sector_size * 2 / 3 - 2);
+        dir_entries * 32 / disk_car.geom.sector_size +
+        sectors_per_cluster * (fat_length * disk_car.geom.sector_size * 2 / 3 - 2);
     break;
   case UP_FAT16:
     part_size =
         to_little_endian(fat_header->reserved) + fats * fat_length +
-        dir_entries * 32 / disk_car.sector_size +
-        sectors_per_cluster * (fat_length * (disk_car.sector_size / 2) - 2);
+        dir_entries * 32 / disk_car.geom.sector_size +
+        sectors_per_cluster * (fat_length * (disk_car.geom.sector_size / 2) - 2);
     break;
   case UP_FAT32:
     part_size =
         to_little_endian(fat_header->reserved) + fats * fat_length +
-        sectors_per_cluster * (fat_length * (disk_car.sector_size / 4) - 2);
+        sectors_per_cluster * (fat_length * (disk_car.geom.sector_size / 4) - 2);
     break;
   default:
     log_critical("create_fat_boot_sector: severe error\n");
     log_close();
     exit(1);
   }
-  part_size = std::min<uint64_t>(part_size, partition.part_size / disk_car.sector_size);
+  part_size = std::min<uint64_t>(part_size, partition.part_size / disk_car.geom.sector_size);
   if (part_size > 0xFFFF)
   {
     fat_header->sectors[0] = 0;
@@ -1439,35 +1439,35 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
     memcpy(fat_header->BS_FilSysType, "FAT32   ", 8);
     newboot[0x1FC] = 0x00; /* part of the signature */
     newboot[0x1FD] = 0x00;
-    memset(&newboot[disk_car.sector_size], 0, 2 * disk_car.sector_size);
-    newboot[disk_car.sector_size]         = 'R'; /* Signature RRaA */
-    newboot[disk_car.sector_size + 1]     = 'R';
-    newboot[disk_car.sector_size + 2]     = 'a';
-    newboot[disk_car.sector_size + 3]     = 'A';
-    newboot[disk_car.sector_size + 0x1E4] = 'r'; /* Signature rrAa */
-    newboot[disk_car.sector_size + 0x1E5] = 'r';
-    newboot[disk_car.sector_size + 0x1E6] = 'A';
-    newboot[disk_car.sector_size + 0x1E7] = 'a';
+    memset(&newboot[disk_car.geom.sector_size], 0, 2 * disk_car.geom.sector_size);
+    newboot[disk_car.geom.sector_size]         = 'R'; /* Signature RRaA */
+    newboot[disk_car.geom.sector_size + 1]     = 'R';
+    newboot[disk_car.geom.sector_size + 2]     = 'a';
+    newboot[disk_car.geom.sector_size + 3]     = 'A';
+    newboot[disk_car.geom.sector_size + 0x1E4] = 'r'; /* Signature rrAa */
+    newboot[disk_car.geom.sector_size + 0x1E5] = 'r';
+    newboot[disk_car.geom.sector_size + 0x1E6] = 'A';
+    newboot[disk_car.geom.sector_size + 0x1E7] = 'a';
     /* Don't set the number of free cluster or the next free cluster */
-    newboot[disk_car.sector_size + 0x1E8] =
+    newboot[disk_car.geom.sector_size + 0x1E8] =
         0xFF; /* 488: Free clusters on disk */
-    newboot[disk_car.sector_size + 0x1E9] = 0xFF;
-    newboot[disk_car.sector_size + 0x1EA] = 0xFF;
-    newboot[disk_car.sector_size + 0x1EB] = 0xFF;
-    newboot[disk_car.sector_size + 0x1EC] =
+    newboot[disk_car.geom.sector_size + 0x1E9] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1EA] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1EB] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1EC] =
         0xFF; /* 492: Next available clusters */
-    newboot[disk_car.sector_size + 0x1ED] = 0xFF;
-    newboot[disk_car.sector_size + 0x1EE] = 0xFF;
-    newboot[disk_car.sector_size + 0x1EF] = 0xFF;
-    newboot[disk_car.sector_size + 0x1FC] = 0x00; /* End of Sector signature */
-    newboot[disk_car.sector_size + 0x1FD] = 0x00;
-    newboot[disk_car.sector_size + 0x1FE] = 0x55;
-    newboot[disk_car.sector_size + 0x1FF] = 0xAA;
-    newboot[2 * disk_car.sector_size + 0x1FC] =
+    newboot[disk_car.geom.sector_size + 0x1ED] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1EE] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1EF] = 0xFF;
+    newboot[disk_car.geom.sector_size + 0x1FC] = 0x00; /* End of Sector signature */
+    newboot[disk_car.geom.sector_size + 0x1FD] = 0x00;
+    newboot[disk_car.geom.sector_size + 0x1FE] = 0x55;
+    newboot[disk_car.geom.sector_size + 0x1FF] = 0xAA;
+    newboot[2 * disk_car.geom.sector_size + 0x1FC] =
         0x00; /* End of Sector signature */
-    newboot[2 * disk_car.sector_size + 0x1FD] = 0x00;
-    newboot[2 * disk_car.sector_size + 0x1FE] = 0x55;
-    newboot[2 * disk_car.sector_size + 0x1FF] = 0xAA;
+    newboot[2 * disk_car.geom.sector_size + 0x1FD] = 0x00;
+    newboot[2 * disk_car.geom.sector_size + 0x1FE] = 0x55;
+    newboot[2 * disk_car.geom.sector_size + 0x1FF] = 0xAA;
     if (check_VFAT_volume_name(
             reinterpret_cast<const char *>(&newboot[FAT32_PART_NAME]), 11
         ))
@@ -1482,7 +1482,7 @@ static void create_fat_boot_sector(disk_t &disk_car, partition_t &partition,
              1 * DEFAULT_SECTOR_SIZE) != 0) /* Only compare the first sector */
   {
     log_warning("             New / Current boot sector");
-    log_fat2_info(fat_header, org_fat_header, upart_type, disk_car.sector_size);
+    log_fat2_info(fat_header, org_fat_header, upart_type, disk_car.geom.sector_size);
     log_warning(
         "Extrapolated boot sector and current boot sector are different.\n"
     );
@@ -1882,11 +1882,11 @@ static auto fat_find_type(disk_t &disk_car, const partition_t &partition,
   unsigned long int old_percent = 0;
 #endif
   int ind_stop = 0;
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<unsigned char> buffer(disk_car.geom.sector_size);
   if (verbose > 0)
   {
     log_trace("fat_find_type(max_offset={}, p_fat12={}, p_fat16={}, p_fat32={}, debug={}, dump_ind={})",
-         (long unsigned)(max_offset/disk_car.sector_size), p_fat12, p_fat16,
+         (long unsigned)(max_offset/disk_car.geom.sector_size), p_fat12, p_fat16,
          p_fat32, verbose, dump_ind);
   }
 #ifdef HAVE_NCURSES
@@ -1898,8 +1898,8 @@ static auto fat_find_type(disk_t &disk_car, const partition_t &partition,
   waddstr(stdscr, "  Stop  ");
   wattroff(stdscr, A_REVERSE);
 #endif
-  for (offset = disk_car.sector_size; offset < max_offset && !ind_stop;
-       offset += disk_car.sector_size)
+  for (offset = disk_car.geom.sector_size; offset < max_offset && !ind_stop;
+       offset += disk_car.geom.sector_size)
   {
 #ifdef HAVE_NCURSES
     const unsigned long int percent = offset * 100 / max_offset;
@@ -1916,24 +1916,24 @@ static auto fat_find_type(disk_t &disk_car, const partition_t &partition,
     if (std::cmp_equal(disk_car.pread(disk_car,
                                       std::as_writable_bytes(std::span(buffer)),
                                       partition.part_offset + offset),
-                       disk_car.sector_size))
+                       disk_car.geom.sector_size))
     {
       unsigned long int fat_offset = 0;
       const unsigned int fat_type =
           fat_find_fat_start(buffer.data(), p_fat12, p_fat16, p_fat32, &fat_offset,
-                             disk_car.sector_size);
-      if (fat_type != 0 && fat_offset <= (offset / disk_car.sector_size))
+                             disk_car.geom.sector_size);
+      if (fat_type != 0 && fat_offset <= (offset / disk_car.geom.sector_size))
       {
         unsigned int j;
         if (verbose > 1)
         {
           log_info("fat_find_fat_start FAT{} at {}:{}\n", fat_type,
-                   (long unsigned)(offset / disk_car.sector_size - fat_offset),
-                   (long unsigned)(offset / disk_car.sector_size));
+                   (long unsigned)(offset / disk_car.geom.sector_size - fat_offset),
+                   (long unsigned)(offset / disk_car.geom.sector_size));
         }
         for (j = 0; j < *nbr_offset &&
                     (info_offset[j].offset !=
-                         offset / disk_car.sector_size - fat_offset ||
+                         offset / disk_car.geom.sector_size - fat_offset ||
                      info_offset[j].fat_type != fat_type);
              j++)
           ;
@@ -1956,7 +1956,7 @@ static auto fat_find_type(disk_t &disk_car, const partition_t &partition,
             }
           }
           info_offset[new_info].offset =
-              offset / disk_car.sector_size - fat_offset;
+              offset / disk_car.geom.sector_size - fat_offset;
           info_offset[new_info].nbr      = 1;
           info_offset[new_info].fat_type = fat_type;
         }
@@ -1990,7 +1990,7 @@ static auto fat_find_info(disk_t &disk_car, unsigned int *reserved,
   {
     const uint64_t end =
         partition.part_offset +
-        static_cast<uint64_t>(info_offset[i].offset) * disk_car.sector_size;
+        static_cast<uint64_t>(info_offset[i].offset) * disk_car.geom.sector_size;
     log_info("FAT{} at {}({}/{}/{}), nbr={}\n", info_offset[i].fat_type,
              info_offset[i].offset, offset2cylinder(disk_car, end),
              offset2head(disk_car, end), offset2sector(disk_car, end),
@@ -2283,7 +2283,7 @@ auto rebuild_FAT_BS(disk_t &disk_car, partition_t &partition, const int verbose,
   {
     /* Set fat_length_max */
     unsigned long int fat_length_max;
-    unsigned int sectors_per_cluster_min = disk_car.sector_size;
+    unsigned int sectors_per_cluster_min = disk_car.geom.sector_size;
     if (p_fat32)
     { /* Cluster 512 bytes */
       fat_length_max = partition.part_size / sectors_per_cluster_min * 4;
@@ -2302,15 +2302,15 @@ auto rebuild_FAT_BS(disk_t &disk_car, partition_t &partition, const int verbose,
       fat_length_max = partition.part_size / sectors_per_cluster_min * 3 / 2;
     }
     fat_length_max =
-        fat_length_max / disk_car.sector_size * disk_car.sector_size;
+        fat_length_max / disk_car.geom.sector_size * disk_car.geom.sector_size;
     if (verbose > 1)
     {
       // log_verbose("sectors_per_cluster_min {} sectors\n",
-      // sectors_per_cluster_min/disk_car.sector_size);
+      // sectors_per_cluster_min/disk_car.geom.sector_size);
       // log_verbose("fat_length_max {} sectors\n",
-      // fat_length_max/disk_car.sector_size);
+      // fat_length_max/disk_car.geom.sector_size);
     }
-    max_offset = fat_length_max + 64 * disk_car.sector_size;
+    max_offset = fat_length_max + 64 * disk_car.geom.sector_size;
   }
   /*
      if(verbose>1)
@@ -2385,13 +2385,13 @@ auto rebuild_FAT_BS(disk_t &disk_car, partition_t &partition, const int verbose,
       return 0;
     }
     if ((sectors_per_cluster <= 0) ||
-        (partition.part_size / disk_car.sector_size <= start_data))
+        (partition.part_size / disk_car.geom.sector_size <= start_data))
     {
       // display_message("Can't find cluster size\n");
       return 0;
     }
     upart_type = no_of_cluster2part_type(
-        (partition.part_size / disk_car.sector_size - start_data) /
+        (partition.part_size / disk_car.geom.sector_size - start_data) /
         sectors_per_cluster
     );
     switch (upart_type)
@@ -2484,23 +2484,23 @@ auto rebuild_FAT_BS(disk_t &disk_car, partition_t &partition, const int verbose,
          }
        */
 
-      start_data += (dir_entries + (disk_car.sector_size / 32) - 1) /
-                    (disk_car.sector_size / 32);
+      start_data += (dir_entries + (disk_car.geom.sector_size / 32) - 1) /
+                    (disk_car.geom.sector_size / 32);
     }
-    if (partition.part_size / disk_car.sector_size <= start_data)
+    if (partition.part_size / disk_car.geom.sector_size <= start_data)
     {
       log_error("Error part_size={} <= start_data={}\n",
-                (unsigned long)(partition.part_size / disk_car.sector_size),
+                (unsigned long)(partition.part_size / disk_car.geom.sector_size),
                 (unsigned long)start_data);
       return 0;
     }
-    data_size = partition.part_size / disk_car.sector_size - start_data;
+    data_size = partition.part_size / disk_car.geom.sector_size - start_data;
     /* Get Cluster Size */
     {
       int old_sectors_per_cluster = sectors_per_cluster;
       sectors_per_cluster =
           calcul_sectors_per_cluster(upart_type, data_size, fat_length,
-                                     disk_car.sector_size);
+                                     disk_car.geom.sector_size);
       if (verbose > 0)
         log_info("sectors_per_cluster {}\n", sectors_per_cluster);
       if ((sectors_per_cluster <= 0) || (sectors_per_cluster > 128))
@@ -2607,12 +2607,12 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
     // display_message("Boot sector not valid, can't check FAT.\n");
     return 1;
   }
-  std::vector<unsigned char> buffer(disk_car.sector_size);
+  std::vector<unsigned char> buffer(disk_car.geom.sector_size);
   fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer.data());
   if (std::cmp_not_equal(
           disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                          partition.part_offset),
-          disk_car.sector_size
+          disk_car.geom.sector_size
       ))
   {
     // display_message("FAT_init_rootdir: Can't read boot sector\n");
@@ -2623,16 +2623,16 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
                     : to_little_endian(fat_header->fat32_length);
   start_rootdir = to_little_endian(fat_header->reserved) + fat_header->fats * fat_length;
   start_data = start_rootdir +
-               (get_dir_entries(fat_header) * 32 + disk_car.sector_size - 1) /
-                   disk_car.sector_size;
+               (get_dir_entries(fat_header) * 32 + disk_car.geom.sector_size - 1) /
+                   disk_car.geom.sector_size;
   for (sector = start_rootdir; error == 0 && sector < start_data; sector++)
   {
     if (std::cmp_not_equal(
             disk_car.pread(disk_car, std::as_writable_bytes(std::span(buffer)),
                            partition.part_offset +
                                static_cast<uint64_t>(sector) *
-                                   disk_car.sector_size),
-            disk_car.sector_size
+                                   disk_car.geom.sector_size),
+            disk_car.geom.sector_size
         ))
     {
       log_error("FAT_init_rootdir: read error at sector {}\n", sector);
@@ -2640,7 +2640,7 @@ auto FAT_init_rootdir(disk_t &disk_car, partition_t &partition,
     else
     {
       unsigned int i;
-      for (i = 0; error == 0 && (i < disk_car.sector_size / 0x20); i++)
+      for (i = 0; error == 0 && (i < disk_car.geom.sector_size / 0x20); i++)
       {
         if (check_FAT_dir_entry(&buffer[i * 0x20], i) == 2)
         {
@@ -2717,11 +2717,11 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
     {
       struct fat_boot_sector *fat_header;
       uint64_t part_size, start_data;
-      std::vector<std::byte> buffer(disk_car.sector_size);
+      std::vector<std::byte> buffer(disk_car.geom.sector_size);
       fat_header = std::start_lifetime_as<struct fat_boot_sector>(buffer.data());
       if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                             partition.part_offset),
-                             disk_car.sector_size))
+                             disk_car.geom.sector_size))
       {
         ; // display_message("repair_FAT_table: Can't read boot sector\n");
 #ifdef HAVE_NCURSES
@@ -2742,8 +2742,8 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
       fats       = fat_header->fats;
       start_data =
           start_fat1 + fats * fat_length +
-          (get_dir_entries(fat_header) * 32 + disk_car.sector_size - 1) /
-              disk_car.sector_size;
+          (get_dir_entries(fat_header) * 32 + disk_car.geom.sector_size - 1) /
+              disk_car.geom.sector_size;
       no_of_cluster =
           (part_size - start_data) / fat_header->sectors_per_cluster;
       fat32_root_cluster = to_little_endian(fat_header->root_cluster);
@@ -2762,8 +2762,8 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
     }
     {
       const unsigned int buffer_size =
-          (partition.upart_type == UP_FAT12 ? 2 * disk_car.sector_size
-                                            : disk_car.sector_size);
+          (partition.upart_type == UP_FAT12 ? 2 * disk_car.geom.sector_size
+                                            : disk_car.geom.sector_size);
       fat_status_t fat_status[2];
       fat_repair_t allow_write[2];
       unsigned int fat_history[2][3];
@@ -2792,20 +2792,20 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
         unsigned int offset_s, offset_o;
         if (partition.upart_type == UP_FAT32)
         {
-          offset_s = cluster / (disk_car.sector_size / 4);
-          offset_o = cluster % (disk_car.sector_size / 4);
+          offset_s = cluster / (disk_car.geom.sector_size / 4);
+          offset_o = cluster % (disk_car.geom.sector_size / 4);
         }
         else if (partition.upart_type == UP_FAT16)
         {
-          offset_s = cluster / (disk_car.sector_size / 2);
-          offset_o = cluster % (disk_car.sector_size / 2);
+          offset_s = cluster / (disk_car.geom.sector_size / 2);
+          offset_o = cluster % (disk_car.geom.sector_size / 2);
         }
         else
         {
-          offset_s = (cluster + cluster / 2) / disk_car.sector_size;
-          offset_o = (cluster + cluster / 2) % disk_car.sector_size;
+          offset_s = (cluster + cluster / 2) / disk_car.geom.sector_size;
+          offset_o = (cluster + cluster / 2) % disk_car.geom.sector_size;
           if (offset_s == fat_length - 1)
-            rw_size = disk_car.sector_size;
+            rw_size = disk_car.geom.sector_size;
         }
         if (offset_s != old_offset_s)
         {
@@ -2865,7 +2865,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                          (partition.upart_type == UP_FAT16),
                                          (partition.upart_type == UP_FAT32),
                                          &fat_offset,
-                                         disk_car.sector_size) != 0)
+                                         disk_car.geom.sector_size) != 0)
                     good_fat_nbr = fat_nbr;
                 }
               }
@@ -2935,7 +2935,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                       static_cast<uint64_t>(
                                           start_fat1 + fat_length * fat_nbr +
                                           old_offset_s
-                                      ) * disk_car.sector_size
+                                      ) * disk_car.geom.sector_size
                               ),
                               rw_size
                           ))
@@ -2985,7 +2985,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                     static_cast<uint64_t>(start_fat1 +
                                                           fat_length * fat_nbr +
                                                           old_offset_s) *
-                                        disk_car.sector_size
+                                        disk_car.geom.sector_size
                             ),
                             rw_size
                         ))
@@ -3044,7 +3044,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                   static_cast<uint64_t>(start_fat1 +
                                                         fat_length * fat_nbr +
                                                         old_offset_s) *
-                                      disk_car.sector_size
+                                      disk_car.geom.sector_size
                           ),
                           rw_size
                       ))
@@ -3074,7 +3074,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                         partition.part_offset +
                             static_cast<uint64_t>(
                                 start_fat1 + fat_length * fat_nbr + offset_s
-                            ) * disk_car.sector_size
+                            ) * disk_car.geom.sector_size
                     ),
                     rw_size
                 ))
@@ -3208,7 +3208,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                        (partition.upart_type == UP_FAT12),
                                        (partition.upart_type == UP_FAT16),
                                        (partition.upart_type == UP_FAT32),
-                                       &fat_offset, disk_car.sector_size) != 0)
+                                       &fat_offset, disk_car.geom.sector_size) != 0)
                   good_fat_nbr = fat_nbr;
               }
             }
@@ -3279,7 +3279,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                                 static_cast<uint64_t>(start_fat1 +
                                                       fat_length * fat_nbr +
                                                       old_offset_s) *
-                                    disk_car.sector_size
+                                    disk_car.geom.sector_size
                         ),
                         rw_size
                     ))
@@ -3327,7 +3327,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                               static_cast<uint64_t>(start_fat1 +
                                                     fat_length * fat_nbr +
                                                     old_offset_s) *
-                                  disk_car.sector_size
+                                  disk_car.geom.sector_size
                       ),
                       rw_size
                   ))
@@ -3381,7 +3381,7 @@ auto repair_FAT_table(disk_t &disk_car, partition_t &partition,
                               static_cast<uint64_t>(start_fat1 +
                                                     fat_length * fat_nbr +
                                                     old_offset_s) *
-                                  disk_car.sector_size
+                                  disk_car.geom.sector_size
                       ),
                       rw_size
                   ))

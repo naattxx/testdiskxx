@@ -58,10 +58,10 @@ auto save_header(disk_t &disk_car, const partition_t &partition, const int verbo
               (disk_car.arch->get_part_type != nullptr ? disk_car.arch->get_part_type(partition) : 0),
               offset2cylinder(disk_car, partition.part_offset), offset2head(disk_car, partition.part_offset),
               offset2sector(disk_car, partition.part_offset),
-              offset2cylinder(disk_car, partition.part_offset + partition.part_size - disk_car.sector_size),
-              offset2head(disk_car, partition.part_offset + partition.part_size - disk_car.sector_size),
-              offset2sector(disk_car, partition.part_offset + partition.part_size - disk_car.sector_size),
-              partition.part_size / disk_car.sector_size);
+              offset2cylinder(disk_car, partition.part_offset + partition.part_size - disk_car.geom.sector_size),
+              offset2head(disk_car, partition.part_offset + partition.part_size - disk_car.geom.sector_size),
+              offset2sector(disk_car, partition.part_offset + partition.part_size - disk_car.geom.sector_size),
+              partition.part_size / disk_car.geom.sector_size);
     } catch (std::exception &e) {
       log_critical("Error while writing header.log: {}", e.what());
       return -1;
@@ -145,8 +145,8 @@ auto partition_load(const disk_t &disk_car, const int verbose) noexcept -> backu
           {
               // log_verbose("new partition\n");
           }
-          new_partition.part_offset = part_offset * disk_car.sector_size;
-          new_partition.part_size = part_size * disk_car.sector_size;
+          new_partition.part_offset = part_offset * disk_car.geom.sector_size;
+          new_partition.part_size = part_size * disk_car.geom.sector_size;
           if (disk_car.arch->set_part_type != nullptr)
               disk_car.arch->set_part_type(new_partition, part_type);
           switch (status)
@@ -199,9 +199,9 @@ auto partition_save(disk_t &disk_car, const list_part_t &list_part,
       std::println(f_backup, "{:2} : start = {:9}, size = {:10}, Id = {:02X}, {}",
                   (partition.order < 100 ? partition.order : 0),
                   static_cast<unsigned long>(partition.part_offset /
-                                              disk_car.sector_size),
+                                              disk_car.geom.sector_size),
                   static_cast<unsigned long>(partition.part_size /
-                                              disk_car.sector_size),
+                                              disk_car.geom.sector_size),
                   (disk_car.arch->get_part_type != nullptr
                         ? disk_car.arch->get_part_type(partition)
                         : 0),

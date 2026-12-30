@@ -117,8 +117,8 @@ auto mft_state::get(disk_t &disk, partition_t &partition, const int verbose,
 
   mftmirr_size_bytes = std::max(cluster_size, 4 * mft_record_size);
 #ifdef DEBUG_REPAIR_MFT
-  log_info("mft_pos          {}", mft_pos / disk.sector_size);
-  log_info("mftmirr_pos      {}", mftmirr_pos / disk.sector_size);
+  log_info("mft_pos          {}", mft_pos / disk.geom.sector_size);
+  log_info("mftmirr_pos      {}", mftmirr_pos / disk.geom.sector_size);
   log_info("cluster_size     {:5} bytes", cluster_size);
   log_info("mft_record_size  {:5} bytes", mft_record_size);
   log_info("ntfs_sector_size {:5} bytes", ntfs_sector_size(ntfs_header));

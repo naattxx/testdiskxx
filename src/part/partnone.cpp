@@ -262,7 +262,7 @@ static auto get_geometry_from_nonembr(const std::byte *buffer,
     {
       geometry.sectors_per_head   = to_little_endian(fat_header->secs_track);
       geometry.heads_per_cylinder = to_little_endian(fat_header->heads);
-      geometry.bytes_per_sector   = fat_sector_size(fat_header);
+      geometry.sector_size   = fat_sector_size(fat_header);
     }
   return geometry;
 }
@@ -334,13 +334,13 @@ static auto read_part_none(disk_t &disk, const int verbose,
   }
   if (res <= 0)
   { /* Search exFAT backup */
-    partition.part_offset = 12 * disk.sector_size;
+    partition.part_offset = 12 * disk.geom.sector_size;
     res                   = search_exFAT_backup(std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>(), disk, partition);
   }
-  if ((res <= 0) && (disk.disk_size > disk.sector_size))
+  if ((res <= 0) && (disk.disk_size > disk.geom.sector_size))
   /* Search NTFS backup */
   {
-    partition.part_offset = disk.disk_size - disk.sector_size;
+    partition.part_offset = disk.disk_size - disk.geom.sector_size;
     res = search_NTFS_backup(std::span(buffer_disk).first<DEFAULT_SECTOR_SIZE>(), disk, partition, verbose, false);
     if (res > 0 && partition.part_offset != 0)
       res = 0;

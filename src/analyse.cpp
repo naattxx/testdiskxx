@@ -180,7 +180,7 @@ auto search_type_0(const std::byte *buffer, disk_t &disk, partition_t &partition
   if (verbose > 2)
   {
     log_trace("search_type_0 lba={}",
-              partition.part_offset / disk.sector_size);
+              partition.part_offset / disk.geom.sector_size);
   }
   if (to_little_endian(apfs->nx_magic) == 0x4253584e &&
       recover_APFS(disk, apfs, partition, verbose, dump_ind) == 0)
@@ -273,7 +273,7 @@ auto search_type_1(const std::byte *buffer, const disk_t &disk, partition_t &par
   //  assert(sizeof(sun_partition_i386)<=2*0x200);
   if (verbose > 2)
   {
-    log_trace("search_type_1 lba={}", partition.part_offset / disk.sector_size);
+    log_trace("search_type_1 lba={}", partition.part_offset / disk.geom.sector_size);
   }
   if (to_little_endian(bsd_header->d_magic) == DISKMAGIC &&
       to_little_endian(bsd_header->d_magic2) == DISKMAGIC &&
@@ -316,7 +316,7 @@ auto search_type_2(const std::byte *buffer, disk_t &disk, partition_t &partition
   //  assert(sizeof(struct f2fs_super_block)==3072);
   if (verbose > 2)
   {
-    log_trace("search_type_2 lba={}", partition.part_offset / disk.sector_size);
+    log_trace("search_type_2 lba={}", partition.part_offset / disk.geom.sector_size);
   }
   if (to_little_endian(sb->s_magic) == EXT2_SUPER_MAGIC &&
       recover_EXT2(disk, sb, partition, verbose, dump_ind) == 0)
@@ -341,7 +341,7 @@ auto search_type_8(std::span<std::byte, 8 * DEFAULT_SECTOR_SIZE> buffer,
     if (verbose > 2)
     {
       log_trace("search_type_8 lba={}",
-                partition.part_offset / disk.sector_size);
+                partition.part_offset / disk.geom.sector_size);
     }
     if (disk.pread(disk, buffer, partition.part_offset + 8 * DEFAULT_SECTOR_SIZE) != 8 * DEFAULT_SECTOR_SIZE)
         return -1;
@@ -366,7 +366,7 @@ auto search_type_16(std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer,
     if (verbose > 2)
     {
       log_trace("search_type_16 lba={}",
-                partition.part_offset / disk.sector_size);
+                partition.part_offset / disk.geom.sector_size);
     }
     /* 8k offset */
     if (disk.pread(disk, buffer, partition.part_offset + 16 * 512) !=
@@ -393,7 +393,7 @@ auto search_type_64(std::span<std::byte, 3 * DEFAULT_SECTOR_SIZE> buffer, disk_t
     if (verbose > 2)
     {
       log_trace("search_type_64 lba={}",
-                partition.part_offset / disk.sector_size);
+                partition.part_offset / disk.geom.sector_size);
     }
     /* 32k offset */
     if (disk.pread(disk, buffer, partition.part_offset + 63 * 512) !=
@@ -417,7 +417,7 @@ auto search_type_128(std::span<std::byte, 11 * DEFAULT_SECTOR_SIZE> buffer,
     if (verbose > 2)
     {
       log_trace("search_type_128 lba={}",
-                partition.part_offset / disk.sector_size);
+                partition.part_offset / disk.geom.sector_size);
     }
     if (disk.pread(disk, buffer, partition.part_offset + 126 * 512) !=
         11 * DEFAULT_SECTOR_SIZE)
@@ -457,7 +457,7 @@ auto search_type_2048(std::span<std::byte, 2 * DEFAULT_SECTOR_SIZE> buffer,
     if (verbose > 2)
     {
       log_trace("search_type_2048 lba={}",
-                partition.part_offset / disk.sector_size);
+                partition.part_offset / disk.geom.sector_size);
     }
     if (disk.pread(disk, buffer, partition.part_offset + 2048 * 512) !=
         2 * DEFAULT_SECTOR_SIZE)

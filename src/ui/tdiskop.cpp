@@ -86,11 +86,11 @@ void menu_disk(disk_t &disk, const int verbose, bool dump, const int save_header
             (disk.geom.heads_per_cylinder == 1 &&
              disk.geom.sectors_per_head == 1)
                 ? text(std::format("     {} sectors",
-                                   disk.disk_size / disk.sector_size))
+                                   disk.disk_size / disk.geom.sector_size))
                 : text(std::format("     CHS {} {} {}", disk.geom.cylinders,
                                    disk.geom.heads_per_cylinder,
                                    disk.geom.sectors_per_head)),
-            text(std::format(" - sector size={}", disk.sector_size)),
+            text(std::format(" - sector size={}", disk.geom.sector_size)),
         }),
         separatorEmpty(),
         options->Render(),

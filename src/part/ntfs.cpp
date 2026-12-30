@@ -124,19 +124,19 @@ auto recover_NTFS(disk_t &disk_car, const struct ntfs_boot_sector *ntfs_header,
   partition.sb_size      = 512;
   if (backup > 0)
   {
-    if (partition.part_offset + disk_car.sector_size < part_size)
+    if (partition.part_offset + disk_car.geom.sector_size < part_size)
     {
       log_warning("NTFS part_offset={}, part_size={}, sector_size={}\n",
                   (long long unsigned)partition.part_offset,
-                  (long long unsigned)part_size, disk_car.sector_size);
+                  (long long unsigned)part_size, disk_car.geom.sector_size);
       log_warning("NTFS partition cannot be added (part_offset<part_size).\n");
       return 1;
     }
     if (verbose > 1)
       log_info("NTFS part_offset={}, part_size={}, sector_size={}\n",
                (long long unsigned)partition.part_offset,
-               (long long unsigned)part_size, disk_car.sector_size);
-    partition.sb_offset = part_size - disk_car.sector_size;
+               (long long unsigned)part_size, disk_car.geom.sector_size);
+    partition.sb_offset = part_size - disk_car.geom.sector_size;
     partition.part_offset -= partition.sb_offset;
     if (verbose > 1)
       log_info("part_offset={}\n", (long long unsigned)partition.part_offset);
@@ -219,15 +219,15 @@ auto test_NTFS(const disk_t &disk_car,
                 to_little_endian(ntfs_header->secs_track),
                 disk_car.geom.sectors_per_head);
   }
-  if (ntfs_sector_size(ntfs_header) != disk_car.sector_size)
+  if (ntfs_sector_size(ntfs_header) != disk_car.geom.sector_size)
   {
     notes.emplace_back(std::format(
         "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)",
-        ntfs_sector_size(ntfs_header), disk_car.sector_size
+        ntfs_sector_size(ntfs_header), disk_car.geom.sector_size
     ));
     log_warning(
         "Warning: number of bytes per sector mismatches {} (NTFS) != {} (HD)",
-        ntfs_sector_size(ntfs_header), disk_car.sector_size
+        ntfs_sector_size(ntfs_header), disk_car.geom.sector_size
     );
   }
 
@@ -240,17 +240,17 @@ auto test_NTFS(const disk_t &disk_car,
     {
       notes.emplace_back(
           std::format("Error: size boot_sector {} > partition {}", part_size,
-                      partition.part_size / disk_car.sector_size)
+                      partition.part_size / disk_car.geom.sector_size)
       );
       log_error("Error: size boot_sector {} > partition {}", part_size,
-                partition.part_size / disk_car.sector_size);
+                partition.part_size / disk_car.geom.sector_size);
       return 1;
     }
     if (verbose > 0 &&
-        (part_size != partition.part_size / disk_car.sector_size))
+        (part_size != partition.part_size / disk_car.geom.sector_size))
     {
       log_info("Info: size boot_sector {}, partition {}", part_size,
-               partition.part_size / disk_car.sector_size);
+               partition.part_size / disk_car.geom.sector_size);
     }
   }
   return 0;

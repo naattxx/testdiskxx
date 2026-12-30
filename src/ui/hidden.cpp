@@ -37,9 +37,9 @@ auto interface_check_hidden(const Component &root, disk_t &disk,
                text(disk.description_short(disk)),
                separator(),
                text("Hidden sectors are present.") | color(Color::Yellow),
-               (disk.sector_size != 0)
+               (disk.geom.sector_size != 0)
                    ? text(std::format("size       {} sectors",
-                                      (disk.disk_real_size / disk.sector_size)))
+                                      (disk.disk_real_size / disk.geom.sector_size)))
                    : emptyElement(),
                (disk.user_max != 0)
                    ? text(std::format("user_max   {} sectors", disk.user_max))

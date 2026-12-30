@@ -339,9 +339,9 @@ void disk_get_hpa_dco(const int fd, disk_t &disk)
         else
             disk.native_max = read_native_max(fd);
     }
-    if (disk.sector_size != 0)
+    if (disk.geom.sector_size != 0)
         log_info("{}: size       {} sectors\n", disk.device,
-                 (long long unsigned)(disk.disk_real_size / disk.sector_size));
+                 (long long unsigned)(disk.disk_real_size / disk.geom.sector_size));
     if (disk.user_max != 0)
         log_info("{}: user_max   {} sectors\n", disk.device, (long long unsigned)disk.user_max);
     if (disk.native_max != 0)

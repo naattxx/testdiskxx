@@ -68,7 +68,7 @@ auto ntfs_boot_sector_menu(disk_t &disk, partition_t &partition,
                     if (disk.pwrite(
                             disk, boot_sectors.original.bootsector,
                             partition.part_offset + partition.part_size -
-                                disk.sector_size
+                                disk.geom.sector_size
                         ) != NTFS_BOOT_SECTOR_SIZE)
                     {
                       display_message(

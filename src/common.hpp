@@ -673,7 +673,7 @@ struct CHSgeometry_t
     unsigned long int cylinders;
     unsigned int heads_per_cylinder;
     unsigned int sectors_per_head;
-    unsigned int bytes_per_sector; /* WARN: may be uninitialized */
+    unsigned int sector_size;
 };
 
 struct CHS_t
@@ -695,11 +695,10 @@ struct CHS_t
              sector - 1;
     }
     [[nodiscard]]
-    constexpr auto to_offset(const CHSgeometry_t &geom,
-                             const unsigned int sector_size) const noexcept
+    constexpr auto to_offset(const CHSgeometry_t &geom) const noexcept
         -> uint64_t
     {
-      return this->to_LBA(geom) * sector_size;
+      return this->to_LBA(geom) * geom.sector_size;
     }
     /*@
       @ requires geom.sectors_per_head > 0;
@@ -833,7 +832,6 @@ struct disk_t
     bool autodetect {false};
     TESTDISK_O access_mode;
     UNIT unit{UNIT::CHS};
-    unsigned int sector_size;
 };
 
 /*@

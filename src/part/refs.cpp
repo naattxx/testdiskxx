@@ -72,7 +72,7 @@ auto recover_ReFS(const disk_t &disk,
   partition.sb_size        = 0x200;
   partition.part_type_i386 = P_NTFS;
   partition.part_type_gpt  = GPT_ENT_TYPE_MS_BASIC_DATA;
-  partition.part_size      = disk.sector_size;
+  partition.part_size      = disk.geom.sector_size;
   set_ReFS_info(partition);
   return 0;
 }

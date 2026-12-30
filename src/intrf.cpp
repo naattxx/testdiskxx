@@ -153,9 +153,9 @@ auto aff_part_aux(const AFF_PART newline, const disk_t &disk, const partition_t 
         result.emplace_back("Unknown");
     if (disk.unit == UNIT::SECTOR)
     {
-      result.push_back(to_string(partition.part_offset / disk.sector_size));
+      result.push_back(to_string(partition.part_offset / disk.geom.sector_size));
       result.push_back(to_string((partition.part_offset + partition.part_size - 1) /
-                        disk.sector_size));
+                        disk.geom.sector_size));
     }
     else
     {
@@ -171,7 +171,7 @@ auto aff_part_aux(const AFF_PART newline, const disk_t &disk, const partition_t 
           offset2sector(disk, partition.part_offset + partition.part_size - 1)
       ));
     }
-    result.push_back(to_string(partition.part_size / disk.sector_size));
+    result.push_back(to_string(partition.part_size / disk.geom.sector_size));
     if (!partition.partname.empty())
         result.push_back("[" + partition.partname + "]");
     if (!partition.fsname.empty())

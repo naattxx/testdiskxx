@@ -62,7 +62,7 @@ auto recover_netware(const disk_t &disk_car,
   partition.upart_type     = UP_NETWARE;
   partition.part_type_i386 = P_NETWARE;
   partition.part_size = static_cast<uint64_t>(to_little_endian(netware_block->nbr_sectors)) *
-                        disk_car.sector_size;
+                        disk_car.geom.sector_size;
   partition.fsname.clear();
   partition.info.clear();
   return 0;

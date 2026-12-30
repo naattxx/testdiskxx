@@ -213,9 +213,9 @@ static auto read_part_sun(disk_t &disk_car, const int verbose,
   sun_disklabel *sunlabel;
   list_part_t new_list_part;
   /*@ assert valid_list_part(new_list_part); */
-  if (disk_car.sector_size < DEFAULT_SECTOR_SIZE)
+  if (disk_car.geom.sector_size < DEFAULT_SECTOR_SIZE)
     return new_list_part;
-  std::vector<std::byte> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   screen_buffer_reset();
   sunlabel = reinterpret_cast<sun_disklabel *>(buffer.data());
   if (disk_car.pread(disk_car, buffer, static_cast<uint64_t>(0)) !=
@@ -242,10 +242,10 @@ static auto read_part_sun(disk_t &disk_car, const int verbose,
       new_partition.part_type_sun = sunlabel->infos[i].id;
       new_partition.part_offset = to_big_endian(sunlabel->partitions[i].start_cylinder) *
                                   to_big_endian(sunlabel->ntrks) *
-                                  to_big_endian(sunlabel->nsect) * disk_car.sector_size;
+                                  to_big_endian(sunlabel->nsect) * disk_car.geom.sector_size;
       new_partition.part_size =
           static_cast<uint64_t>(to_big_endian(sunlabel->partitions[i].num_sectors)) *
-          disk_car.sector_size;
+          disk_car.geom.sector_size;
       new_partition.status = STATUS_PRIM;
       check_part_sun(disk_car, verbose, new_partition, saveheader);
       aff_part_buffer(AFF_PART::ORDER | AFF_PART::STATUS, disk_car,
@@ -324,7 +324,7 @@ void add_partition_sun_cli(const disk_t &disk_car, list_part_t &list_part,
     {
       //change_part_type_cli(disk_car, new_partition, current_cmd);
     }
-    else if ((end.to_offset(disk_car.geom,disk_car.sector_size) > new_partition.part_offset) &&
+    else if ((end.to_offset(disk_car.geom) > new_partition.part_offset) &&
              new_partition.part_type_sun > 0)
     {
       bool insert_error = insert_new_partition(list_part, new_partition, false);

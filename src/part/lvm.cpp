@@ -114,14 +114,14 @@ auto recover_LVM(const disk_t &disk_car, const pv_disk_t *pv,
   partition.part_type_sun  = PSUN_LVM;
   partition.part_type_gpt  = GPT_ENT_TYPE_LINUX_LVM;
   partition.part_size =
-      static_cast<uint64_t>(to_little_endian(pv->pv_size)) * disk_car.sector_size;
+      static_cast<uint64_t>(to_little_endian(pv->pv_size)) * disk_car.geom.sector_size;
   /* pv_uuid is bigger than part_uuid */
   partition.part_uuid =
     efi_guid_t::from(reinterpret_cast<const std::byte *>(&pv->pv_uuid));
   if (verbose > 0)
   {
     log_info("part_size {}\n",
-             (long unsigned)(partition.part_size / disk_car.sector_size));
+             (long unsigned)(partition.part_size / disk_car.geom.sector_size));
   }
   return 0;
 }
@@ -200,7 +200,7 @@ auto recover_LVM2(const disk_t &disk_car, const unsigned char *buf,
   if (verbose > 0)
   {
     log_info("part_size {}\n",
-             (long unsigned)(partition.part_size / disk_car.sector_size));
+             (long unsigned)(partition.part_size / disk_car.geom.sector_size));
   }
   return 0;
 }

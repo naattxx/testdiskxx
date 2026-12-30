@@ -185,7 +185,7 @@ auto recover_EXT2(const disk_t &disk, const struct ext2_super_block *sb,
     //     unsigned)(partition.part_size / DEFAULT_SECTOR_SIZE));
     // else
     log_info("recover_EXT2: part_size {}\n",
-             (long unsigned)(partition.part_size / disk.sector_size));
+             (long unsigned)(partition.part_size / disk.geom.sector_size));
   }
   if (sb->s_mkfs_time > 0)
   {

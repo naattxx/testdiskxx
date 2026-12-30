@@ -94,7 +94,7 @@ auto recover_APFS(const disk_t &disk, const nx_superblock_t *sb,
     //     unsigned)(partition.part_size / DEFAULT_SECTOR_SIZE));
     // else
     log_info("recover_APFS: part_size {}\n",
-             (long unsigned)(partition.part_size / disk.sector_size));
+             (long unsigned)(partition.part_size / disk.geom.sector_size));
   }
   return 0;
 }

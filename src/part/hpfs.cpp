@@ -93,10 +93,10 @@ auto recover_HPFS(const disk_t &disk_car,
 auto check_HPFS(disk_t &disk_car, partition_t &partition, const int verbose)
     -> int
 {
-  std::vector<std::byte> buffer(disk_car.sector_size);
+  std::vector<std::byte> buffer(disk_car.geom.sector_size);
   if (std::cmp_not_equal(disk_car.pread(disk_car, buffer,
                                         partition.part_offset),
-                         disk_car.sector_size))
+                         disk_car.geom.sector_size))
   {
     screen_buffer_add("check_HPFS: Read error\n");
     log_error("check_HPFS: Read error\n");

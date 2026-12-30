@@ -208,11 +208,11 @@ static auto compute_device_size(const int hd_h, const char *device, const int ve
 static void insert_new_disk_nodup(list_disk_t &list_disk, disk_t &disk_car, const char *device_name,
                                           const int verbose)
 {
-    if (disk_car.sector_size == 512)
+    if (disk_car.geom.sector_size == 512)
     {
         for (disk_t &disk : list_disk)
         {
-            if (disk.sector_size == disk_car.sector_size &&
+            if (disk.geom.sector_size == disk_car.geom.sector_size &&
                 ((disk.model.empty() && disk_car.model.empty() && disk.disk_size == disk_car.disk_size) ||
                  (!disk.model.empty() && !disk_car.model.empty() &&
                   disk.model == disk_car.model)))
@@ -942,14 +942,14 @@ void disk_t::update_fields() noexcept
             log_warning("Fix disk size using CHS");
 #endif
             disk_real_size = static_cast<uint64_t>(geom.cylinders) * geom.heads_per_cylinder *
-                                       geom.sectors_per_head * sector_size;
+                                       geom.sectors_per_head * geom.sector_size;
         }
     }
     else
     {
         const unsigned long int cylinder_num = disk_real_size / static_cast<uint64_t>(geom.heads_per_cylinder) /
                                                static_cast<uint64_t>(geom.sectors_per_head) /
-                                               static_cast<uint64_t>(sector_size);
+                                               static_cast<uint64_t>(geom.sector_size);
         if (cylinder_num > 0 && geom.cylinders != cylinder_num)
         {
 #ifndef DISABLED_FOR_FRAMAC
@@ -1295,7 +1295,7 @@ static auto file_description(disk_t &disk) -> std::string_view
     if (disk.geom.heads_per_cylinder == 1 && disk.geom.sectors_per_head == 1)
       disk.description_txt = std::format(
           "Disk {} - {} - {} sectors{}", disk.device, disk_size_str,
-          static_cast<long long unsigned>(disk.disk_size / disk.sector_size),
+          static_cast<long long unsigned>(disk.disk_size / disk.geom.sector_size),
           ((data->mode & O_RDWR) == O_RDWR ? "" : " (RO)")
       );
     else
@@ -1379,8 +1379,8 @@ static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_
 #ifdef __CYGWIN__
     if (lseek(fd, offset, SEEK_SET) < 0)
     {
-        log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.sector_size,
-                  (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
+        log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.geom.sector_size,
+                  (long unsigned int)(offset / disk.geom.sector_size), offset2cylinder(disk, offset),
                   offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
         return -1;
     }
@@ -1395,8 +1395,8 @@ static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_
             DWORD dw = GetLastError();
             FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, NULL, dw,
                           MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, NULL);
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) ReadFile {}", fd, buf.size() / disk.sector_size,
-                      (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) ReadFile {}", fd, buf.size() / disk.geom.sector_size,
+                      (long unsigned int)(offset / disk.geom.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), (char *)lpMsgBuf);
             LocalFree(lpMsgBuf);
             return -1;
@@ -1406,8 +1406,8 @@ static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_
 #elif defined(__MINGW32__) || defined(_WIN32)
     if (_lseeki64(fd, offset, SEEK_SET) < 0)
     {
-        log_error("file_pread({},{},buffer,{}({}/{}/{})) seek err {}", fd, buf.size() / disk.sector_size,
-                  (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
+        log_error("file_pread({},{},buffer,{}({}/{}/{})) seek err {}", fd, buf.size() / disk.geom.sector_size,
+                  (long unsigned int)(offset / disk.geom.sector_size), offset2cylinder(disk, offset),
                   offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
         return -1;
     }
@@ -1420,8 +1420,8 @@ static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_
     {
         if (lseek(fd, offset, SEEK_SET) == static_cast<off_t>(-1))
         {
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.sector_size,
-                      (long unsigned int)(offset / disk.sector_size), offset2cylinder(disk, offset),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) lseek err {}", fd, buf.size() / disk.geom.sector_size,
+                      (long unsigned int)(offset / disk.geom.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), strerror(errno));
             return -1;
         }
@@ -1439,8 +1439,8 @@ static auto file_pread_aux(disk_t &disk, std::span<std::byte> buf, const uint64_
                 read_err = "read after end of file";
             else
                 read_err = "Partial read";
-            log_error("file_pread({},{},buffer,{}({}/{}/{})) read err: {}", fd, buf.size() / disk.sector_size,
-                      (long unsigned)(offset / disk.sector_size), offset2cylinder(disk, offset),
+            log_error("file_pread({},{},buffer,{}({}/{}/{})) read err: {}", fd, buf.size() / disk.geom.sector_size,
+                      (long unsigned)(offset / disk.geom.sector_size), offset2cylinder(disk, offset),
                       offset2head(disk, offset), offset2sector(disk, offset), read_err);
         }
         if (ret <= 0)
@@ -1501,7 +1501,7 @@ static auto file_pwrite_aux(disk_t &disk_car, std::span<const std::byte> buf, co
         if (_lseeki64(fd, offset, SEEK_SET) == -1)
         {
             log_error("file_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", fd,
-                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                       strerror(errno));
             return -1;
@@ -1510,7 +1510,7 @@ static auto file_pwrite_aux(disk_t &disk_car, std::span<const std::byte> buf, co
         if (lseek(fd, offset, SEEK_SET) == -1)
         {
             log_error("file_pwrite({},{},buffer,{}({}/{}/{})) seek err {}", fd,
-                      buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                      buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                       offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset),
                       strerror(errno));
             return -1;
@@ -1521,8 +1521,8 @@ static auto file_pwrite_aux(disk_t &disk_car, std::span<const std::byte> buf, co
     disk_car.write_used = true;
     if (std::cmp_not_equal(ret , buf.size()))
     {
-        log_error("file_pwrite({},{},buffer,{}({}/{}/{})) write err {}", fd, buf.size() / disk_car.sector_size,
-                  (long unsigned)(offset / disk_car.sector_size), offset2cylinder(disk_car, offset),
+        log_error("file_pwrite({},{},buffer,{}({}/{}/{})) write err {}", fd, buf.size() / disk_car.geom.sector_size,
+                  (long unsigned)(offset / disk_car.geom.sector_size), offset2cylinder(disk_car, offset),
                   offset2head(disk_car, offset), offset2sector(disk_car, offset),
                   (ret < 0 ? strerror(errno) : "File truncated"));
         return -1;
@@ -1557,7 +1557,7 @@ static auto file_nopwrite(disk_t &disk_car, std::span<const std::byte> buf, cons
 {
     auto *data = static_cast<struct info_file_struct *>(disk_car.data);
     log_warning("file_nopwrite({},{},buffer,{}({}/{}/{})) write refused", data->handle,
-                buf.size() / disk_car.sector_size, (long unsigned)(offset / disk_car.sector_size),
+                buf.size() / disk_car.geom.sector_size, (long unsigned)(offset / disk_car.geom.sector_size),
                 offset2cylinder(disk_car, offset), offset2head(disk_car, offset), offset2sector(disk_car, offset));
     return -1;
 }
@@ -1610,11 +1610,10 @@ void disk_t::autoset_geometry(const std::byte *buffer, const int verbose) noexce
             geom.sectors_per_head = geometry.sectors_per_head;
             /*@ assert 0 < geom.heads_per_cylinder <= 255; */
             /*@ assert 0 < geom.sectors_per_head <= 63; */
-            if (geometry.bytes_per_sector != 0)
+            if (geometry.sector_size != 0)
             {
-                geom.bytes_per_sector = geometry.bytes_per_sector;
-                sector_size = geometry.bytes_per_sector;
-                /*@ assert 0 < sector_size; */
+                geom.sector_size = geometry.sector_size;
+                /*@ assert 0 < geom.sector_size; */
             }
             /*@ assert 0 < sector_size; */
         }
@@ -1628,7 +1627,7 @@ void disk_t::autoset_geometry(const std::byte *buffer, const int verbose) noexce
     /*@ assert 0 < geom.heads_per_cylinder <= 255; */
     /*@ assert 0 < geom.sectors_per_head <= 63; */
     /* Round up because file is often truncated. */
-    geom.cylinders = (disk_size / sector_size +
+    geom.cylinders = (disk_size / geom.sector_size +
                             static_cast<uint64_t>(geom.sectors_per_head) * geom.heads_per_cylinder - 1) /
                            geom.sectors_per_head / geom.heads_per_cylinder;
 }
@@ -1819,9 +1818,9 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
         if (verbose > 1)
             log_info("file_test_availability {} is a device", device);
 #endif
-        disk_car.sector_size = disk_get_sector_size(hd_h, device, verbose);
+        disk_car.geom.sector_size = disk_get_sector_size(hd_h, device, verbose);
         disk_get_geometry(&disk_car.geom, hd_h, device, verbose);
-        disk_car.disk_real_size = disk_get_size(hd_h, device, verbose, disk_car.sector_size);
+        disk_car.disk_real_size = disk_get_size(hd_h, device, verbose, disk_car.geom.sector_size);
 #ifdef BLKFLSBUF
         /* Little trick from Linux fdisk */
         /* Blocks are visible in more than one way:
@@ -1843,7 +1842,7 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
 #ifndef DISABLED_FOR_FRAMAC
         log_debug("file_test_availability {} is a file", device);
 #endif
-        disk_car.sector_size = DEFAULT_SECTOR_SIZE;
+        disk_car.geom.sector_size = DEFAULT_SECTOR_SIZE;
         std::array<std::byte, DEFAULT_SECTOR_SIZE> buffer;
         ewf = std::start_lifetime_as<struct tdewf_file_header>(buffer.data());
         if (read(hd_h, buffer.data(), DEFAULT_SECTOR_SIZE) != DEFAULT_SECTOR_SIZE)
@@ -1865,7 +1864,7 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
             disk_car.geom.sectors_per_head = to_little_endian(hdr->sectors);
             /*@ assert 0 < disk_car.geom.sectors_per_head <= 63; */
             disk_car.disk_real_size = static_cast<uint64_t>(disk_car.geom.cylinders) * disk_car.geom.heads_per_cylinder *
-                                       disk_car.geom.sectors_per_head * disk_car.sector_size;
+                                       disk_car.geom.sectors_per_head * disk_car.geom.sector_size;
             disk_car.offset = to_little_endian(hdr->header_end);
         }
         else if (memcmp(buffer.data(), evf_file_signature, 8) == 0 && to_little_endian(ewf->fields_segment) == 1)
@@ -1889,7 +1888,7 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
 #if 0
       if((uint64_t)stat_rec.st_size > disk_car.offset)
       {
-	disk_car.disk_real_size=((uint64_t)stat_rec.st_size-disk_car.offset+disk_car.sector_size-1)/disk_car.sector_size*disk_car.sector_size;
+	disk_car.disk_real_size=((uint64_t)stat_rec.st_size-disk_car.offset+disk_car.geom.sector_size-1)/disk_car.geom.sector_size*disk_car.geom.sector_size;
       }
       else
 #endif
@@ -1936,10 +1935,10 @@ auto file_test_availability(const char *device, const int verbose, TESTDISK_O te
 #ifndef DISABLED_FOR_FRAMAC
     if (disk_car.model.empty())
         log_warning("Warning: can't get size for {}, sector size={}", file_description(disk_car),
-                    disk_car.sector_size);
+                    disk_car.geom.sector_size);
     else
         log_warning("Warning: can't get size for {}, sector size={} - {}", file_description(disk_car),
-                    disk_car.sector_size, disk_car.model);
+                    disk_car.geom.sector_size, disk_car.model);
 #endif
     delete data;
     close(hd_h);
@@ -1950,8 +1949,8 @@ void disk_t::update_geometry()
 {
     if (autodetect)
     {
-        std::vector<std::byte> buffer(sector_size);
-        if (std::cmp_equal(pread(*this, buffer, 0), sector_size))
+        std::vector<std::byte> buffer(geom.sector_size);
+        if (std::cmp_equal(pread(*this, buffer, 0), geom.sector_size))
         {
             log_trace("autoset_geometry");
             autoset_geometry(buffer.data(), 1);

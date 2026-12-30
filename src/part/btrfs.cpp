@@ -107,7 +107,7 @@ auto recover_btrfs(const disk_t &disk, const struct btrfs_super_block *sb,
     //              to_little_endian(sb->dev_item.sector_size)));
     // else
     log_info("recover_btrfs: part_size {}\n",
-             (long unsigned)(partition.part_size / disk.sector_size));
+             (long unsigned)(partition.part_size / disk.geom.sector_size));
   }
   return 0;
 }
