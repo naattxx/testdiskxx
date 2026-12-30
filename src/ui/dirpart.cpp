@@ -157,25 +157,6 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
 
   std::stack<uint32_t> inodes;
 
-  auto enter_folder = [&] -> void {
-    auto new_path =
-        std::filesystem::weakly_canonical(dir_data->current_directory /
-                                          dir_list[currentFile].name);
-    if (LINUX_S_ISDIR(dir_list[currentFile].st_mode) &&
-        new_path != dir_data->current_directory)
-    {
-      if (new_path.filename() == "..")
-        inodes.pop();
-      else
-        inodes.push(dir_data->current_inode);
-      dir_data->current_directory = std::move(new_path);
-      dir_data->current_inode     = dir_list[currentFile].st_ino;
-      dir_list.clear();
-      dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
-      menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
-                    std::ranges::to<std::vector<std::string>>();
-    }
-  };
   auto exit_folder = [&] -> void {
     auto new_path = dir_data->current_directory.parent_path();
     if (new_path != dir_data->current_directory)
@@ -183,6 +164,22 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
       dir_data->current_directory = std::move(new_path);
       dir_data->current_inode     = inodes.top();
       inodes.pop();
+      dir_list.clear();
+      dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
+      menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
+                    std::ranges::to<std::vector<std::string>>();
+    }
+  };
+  auto enter_folder = [&] -> void {
+    if (dir_list[currentFile].name == "..")
+      return exit_folder();
+    auto new_path = dir_data->current_directory / dir_list[currentFile].name;
+    if (LINUX_S_ISDIR(dir_list[currentFile].st_mode) &&
+        new_path != dir_data->current_directory)
+    {
+      inodes.push(dir_data->current_inode);
+      dir_data->current_directory = std::move(new_path);
+      dir_data->current_inode     = dir_list[currentFile].st_ino;
       dir_list.clear();
       dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
       menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
