@@ -325,9 +325,9 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
     for (const partition_t &element : list_part)
     {
         /*@ assert \valid_read(element); */
-        CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size, element.part_offset);
+        CHS_t start = CHS_t::from_offset(disk_car.geom, element.part_offset);
         CHS_t end =
-            CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
+            CHS_t::from_offset(disk_car.geom,
                                element.part_offset + element.part_size - 1);
         if (start.sector == 1 && start.head <= 1)
         {
@@ -348,12 +348,10 @@ static auto get_geometry_from_list_part_aux(const disk_t &disk_car, const list_p
             for (const partition_t &element : list_part)
             {
               CHS_t start =
-                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                     element.part_offset);
+                  CHS_t::from_offset(disk_car.geom, element.part_offset);
               CHS_t end =
-                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                     element.part_offset + element.part_size -
-                                         1);
+                  CHS_t::from_offset(disk_car.geom, element.part_offset +
+                                                        element.part_size - 1);
               if (start.sector == 1 && start.head <= 1 &&
                   end.head == disk_car.geom.heads_per_cylinder - 1)
               {

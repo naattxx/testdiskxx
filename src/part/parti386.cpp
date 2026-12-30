@@ -1125,8 +1125,8 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
         CHS_t nextext_start;
         bloc_nextext.part_offset =
             std::next(element)->part_offset - disk_car.geom.sector_size;
-        nextext_start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                           bloc_nextext.part_offset);
+        nextext_start =
+            CHS_t::from_offset(disk_car.geom, bloc_nextext.part_offset);
         if (nextext_start.sector != disk_car.geom.sectors_per_head)
         {
           if (nextext_start.head > 0)
@@ -1148,8 +1148,7 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
             element->part_offset + element->part_size - 1)
         {
           nextext_start =
-              CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                 bloc_nextext.part_offset);
+              CHS_t::from_offset(disk_car.geom, bloc_nextext.part_offset);
           nextext_start.sector = 1;
           if (verbose > 1)
             ; // log_verbose("nextext_start {}/{}/{} {} ? {}",
@@ -1161,8 +1160,7 @@ static auto write_all_log_i386(disk_t &disk_car, const list_part_t &list_part,
               element->part_offset + element->part_size - 1)
           {
             nextext_start =
-                CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                   bloc_nextext.part_offset);
+                CHS_t::from_offset(disk_car.geom, bloc_nextext.part_offset);
           }
         }
         if (verbose > 1)
@@ -1317,10 +1315,10 @@ static void partition2_i386_entry(const disk_t &disk_car, const uint64_t pos,
                                   const partition_t &partition,
                                   struct partition_dos *p)
 {
-  CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size, partition.part_offset);
-  CHS_t end = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                 partition.part_offset + partition.part_size -
-                                     disk_car.geom.sector_size);
+  CHS_t start = CHS_t::from_offset(disk_car.geom, partition.part_offset);
+  CHS_t end = CHS_t::from_offset(disk_car.geom, partition.part_offset +
+                                                    partition.part_size -
+                                                    disk_car.geom.sector_size);
   if (partition.status == STATUS_PRIM_BOOT)
     p->boot_ind = 0x80;
   else
@@ -1376,12 +1374,11 @@ static auto i386_entry2partition(disk_t &disk_car, const uint64_t offset,
   partition.part_size      = get_nr_sects(p) * disk_car.geom.sector_size;
 
   CHS_t start_calculated =
-      CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                         partition.part_offset);
+      CHS_t::from_offset(disk_car.geom, partition.part_offset);
   CHS_t end_calculated =
-      CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                         partition.part_offset + partition.part_size -
-                             disk_car.geom.sector_size);
+      CHS_t::from_offset(disk_car.geom, partition.part_offset +
+                                            partition.part_size -
+                                            disk_car.geom.sector_size);
 
   CHS_t start(p->s_cyl(), p->head, p->s_sect());
   CHS_t end(p->e_cyl(), p->end_head, p->e_sect());

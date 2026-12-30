@@ -724,10 +724,9 @@ struct CHS_t
       @*/
     [[nodiscard]]
     static constexpr auto from_offset(const CHSgeometry_t &geom,
-                                      const unsigned int sector_size,
                                       const uint64_t offset) -> CHS_t
     {
-      uint64_t lba = offset / sector_size;
+      uint64_t lba = offset / geom.sector_size;
       return from_lba(geom, lba);
     }
 };

@@ -640,8 +640,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
   indstop_t ind_stop = indstop_t::CONTINUE;
   while (ind_stop != indstop_t::QUIT && search_location < search_location_max)
   {
-    CHS_t start = CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
-                                     search_location);
+    CHS_t start = CHS_t::from_offset(disk_car.geom, search_location);
 #ifdef HAVE_NCURSES
     int ask = 0;
     if (disk_car.geom.heads_per_cylinder > 1)
@@ -867,7 +866,7 @@ static auto search_part(disk_t &disk_car, const list_part_t &list_part_org,
             if (search_location >= hd_offset)
             {
               CHS_t start_ext2 =
-                  CHS_t::from_offset(disk_car.geom, disk_car.geom.sector_size,
+                  CHS_t::from_offset(disk_car.geom,
                                      search_location - hd_offset);
               if (((disk_car.arch == &arch_i386 && start_ext2.sector == 1 &&
                     (start_ext2.head <= 2 || fast_mode > 1)) ||
@@ -1439,7 +1438,7 @@ static auto add_ext_part_i386(const disk_t &disk, list_part_t &list_part,
     }
     else
     {
-      CHS_t end = CHS_t::from_offset(disk.geom, disk.geom.sector_size, part_extended_end);
+      CHS_t end = CHS_t::from_offset(disk.geom, part_extended_end);
       end.head   = disk.geom.heads_per_cylinder - 1;
       end.sector = disk.geom.sectors_per_head;
       tmp        = end.to_offset(disk.geom);
