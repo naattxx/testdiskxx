@@ -119,6 +119,13 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
   int currentFile = 0;
   std::vector<std::string> menuEntries;
 
+  auto update_entries = [&]->void {
+    dir_list.clear();
+    dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
+    menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
+                  std::ranges::to<std::vector<std::string>>();
+  };
+
   std::string_view error_msg;
   dir_partition_t res = tmp.error_or(DIR_PART_OK);
   switch (res)
@@ -164,10 +171,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
       dir_data->current_directory = std::move(new_path);
       dir_data->current_inode     = inodes.top();
       inodes.pop();
-      dir_list.clear();
-      dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
-      menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
-                    std::ranges::to<std::vector<std::string>>();
+      update_entries();
     }
   };
   auto enter_folder = [&] -> void {
@@ -180,10 +184,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
       inodes.push(dir_data->current_inode);
       dir_data->current_directory = std::move(new_path);
       dir_data->current_inode     = dir_list[currentFile].st_ino;
-      dir_list.clear();
-      dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
-      menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
-                    std::ranges::to<std::vector<std::string>>();
+      update_entries();
     }
   };
 
@@ -229,10 +230,7 @@ auto dir_partition(disk_t &disk, const partition_t &partition,
           else if ((dir_data->capabilities & CAPA_LIST::ADS) != CAPA_LIST::NONE)
             dir_data->param ^= FLAG_LIST::ADS;
 
-          dir_list.clear();
-          dir_data->get_dir(disk, partition, dir_data->current_inode, dir_list);
-          menuEntries = dir_list | std::views::transform(&dir_aff_entry) |
-                        std::ranges::to<std::vector<std::string>>();
+          update_entries();
 
           return true;
         }
